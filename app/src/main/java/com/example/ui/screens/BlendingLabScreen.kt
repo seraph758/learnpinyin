@@ -265,7 +265,7 @@ private fun BlendingHeader(onRandomize: () -> Unit) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "🐱 小白猫拼读小火车",
+                text = "🐱 小雪拼读小火车",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -393,7 +393,7 @@ private fun TrainArtworkCard() {
     ) {
         Image(
             painter = painterResource(id = R.drawable.img_blend_train),
-            contentDescription = "小白猫列车长拼读小火车插画",
+            contentDescription = "小雪列车长拼读小火车插画",
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()

@@ -256,7 +256,7 @@ private fun ExploreGridContent(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_mascot_cheer),
-                    contentDescription = "小白猫陪伴卡片",
+                    contentDescription = "小雪陪伴卡片",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(124.dp)
@@ -269,7 +269,7 @@ private fun ExploreGridContent(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "去学习卡片并点击“打卡掌握”，和小白猫一起点亮小星星！",
+                    text = "去学习卡片并点击“打卡掌握”，和小雪一起点亮小星星！",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

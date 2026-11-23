@@ -189,7 +189,7 @@ fun PinyinApp(
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.img_launcher_mascot),
-                                    contentDescription = "小雪学拼音小白猫头像",
+                                    contentDescription = "小雪学拼音头像",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .size(52.dp)

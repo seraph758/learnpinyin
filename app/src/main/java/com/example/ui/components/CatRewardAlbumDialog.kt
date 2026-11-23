@@ -262,7 +262,7 @@ fun CatRewardAlbumDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "🐱 小白猫拼图画册",
+                                text = "🐱 小雪拼图画册",
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
@@ -281,7 +281,7 @@ fun CatRewardAlbumDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "关闭小白猫画册",
+                                    contentDescription = "关闭小雪画册",
                                     tint = PrimaryCoral
                                 )
                             }
@@ -356,7 +356,7 @@ fun CatRewardAlbumDialog(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "💡 每次完成 10 道闯关小游戏即可获得 1 块拼图碎片，答对 8 题及以上直接奖励 2 块碎片哦！点击画片听小白猫喵喵叫~",
+                                    text = "💡 每次完成 10 道闯关小游戏即可获得 1 块拼图碎片，答对 8 题及以上直接奖励 2 块碎片哦！点击画片听小雪的欢呼猫叫声~",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color(0xFF1F4E46),
                                     textAlign = TextAlign.Center,
@@ -425,7 +425,7 @@ private fun CatAlbumCardItem(
                     Text(
                         text = when {
                             isComplete -> card.caption
-                            isUnlockedAny -> "已解锁 $unlockedPieces / ${card.pieceCount} 块碎片，点我听猫叫"
+                            isUnlockedAny -> "已解锁 $unlockedPieces / ${card.pieceCount} 块碎片，点我听小雪欢呼声"
                             else -> "完成闯关即可解锁第一块碎片"
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -439,7 +439,7 @@ private fun CatAlbumCardItem(
                 ) {
                     Icon(
                         imageVector = if (isUnlockedAny) Icons.AutoMirrored.Rounded.VolumeUp else Icons.Rounded.Lock,
-                        contentDescription = if (isUnlockedAny) "听小白猫叫声" else "未解锁",
+                        contentDescription = if (isUnlockedAny) "听小雪欢呼声" else "未解锁",
                         tint = if (isUnlockedAny) BerryPlum else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .padding(8.dp)

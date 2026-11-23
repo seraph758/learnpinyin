@@ -122,7 +122,7 @@ fun HomeScreen(
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_launcher_mascot),
-                            contentDescription = "小白猫与小伙伴卡通头像",
+                            contentDescription = "小雪卡通头像",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(52.dp)
@@ -137,7 +137,7 @@ fun HomeScreen(
                                 modifier = Modifier.testTag("home_app_title")
                             )
                             Text(
-                                text = "🐾 和小白猫快乐学拼音",
+                                text = "🐾 和小雪一起快乐学拼音",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -285,7 +285,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     QuickActionTile(
-                        title = "小白猫火车",
+                        title = "小雪小火车",
                         subtitle = "声母+韵母连读",
                         icon = Icons.Rounded.Extension,
                         accent = SecondaryMint,
@@ -337,7 +337,7 @@ fun HomeScreen(
                     ) {
                         RewardCardImage(
                             source = coverCard.imageSource,
-                            contentDescription = "小白猫拼图画册封面",
+                            contentDescription = "小雪拼图画册封面",
                             modifier = Modifier
                                 .size(56.dp)
                                 .clip(RoundedCornerShape(16.dp))
@@ -345,7 +345,7 @@ fun HomeScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "🐱 小白猫拼图画册",
+                                text = "🐱 小雪拼图画册",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Color(0xFF33262A)
                             )
@@ -357,7 +357,7 @@ fun HomeScreen(
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = "打开小白猫拼图画册",
+                            contentDescription = "打开小雪拼图画册",
                             tint = PrimaryCoral
                         )
                     }
@@ -489,7 +489,7 @@ private fun HeroGardenBanner(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_hero_garden),
-                contentDescription = "小雪学拼音小白猫彩虹草地插画",
+                contentDescription = "小雪学拼音彩虹草地插画",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -527,7 +527,7 @@ private fun HeroGardenBanner(
 
                 Column(modifier = Modifier.fillMaxWidth(0.64f)) {
                     Text(
-                        text = "和小白猫一起\n开启拼音大冒险",
+                        text = "和小雪一起\n开启拼音大冒险",
                         style = MaterialTheme.typography.headlineMedium,
                         color = Color(0xFF33262A)
                     )

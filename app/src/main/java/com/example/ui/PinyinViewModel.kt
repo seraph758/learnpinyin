@@ -173,7 +173,7 @@ class PinyinViewModel(
 
     fun testTtsVoice() {
         audioEngine.speakMandarin(
-            text = "你好，我是小白猫，一起来学拼音吧",
+            text = "你好，我是小雪，一起来学拼音吧",
             slowSpeech = uiState.value.preferences.slowSpeech,
             playChime = false
         )

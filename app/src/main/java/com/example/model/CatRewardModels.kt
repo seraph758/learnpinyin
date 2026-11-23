@@ -48,29 +48,29 @@ object CatRewardsCatalog {
     val builtInCards: List<CatRewardCard> = listOf(
         CatRewardCard(
             id = "fish_cookie",
-            title = "鱼干抱抱猫",
-            caption = "小白猫抱到了香喷喷的金鱼小饼干！",
+            title = "鱼干抱抱·小雪",
+            caption = "小雪抱到了香喷喷的金鱼小饼干！",
             imageSource = RewardImageSource.Drawable(R.drawable.img_cat_reward_1),
             meowPhrase = "喵呜~ 小鱼饼干真香呀！"
         ),
         CatRewardCard(
             id = "butterfly_garden",
-            title = "花园扑蝶猫",
-            caption = "小白猫在雏菊草地上和蝴蝶做游戏！",
+            title = "花园扑蝶·小雪",
+            caption = "小雪在雏菊草地上和蝴蝶做游戏！",
             imageSource = RewardImageSource.Drawable(R.drawable.img_cat_reward_2),
             meowPhrase = "喵呜！蝴蝶姐姐等等我！"
         ),
         CatRewardCard(
             id = "piano_concert",
-            title = "小钢琴家猫",
-            caption = "叮叮咚咚，小白猫弹出彩虹音符啦！",
+            title = "小钢琴家·小雪",
+            caption = "叮叮咚咚，小雪弹出彩虹音符啦！",
             imageSource = RewardImageSource.Drawable(R.drawable.img_cat_reward_3),
             meowPhrase = "喵呜♪ 拼音歌真好听！"
         ),
         CatRewardCard(
             id = "moon_stargaze",
-            title = "月亮晚安猫",
-            caption = "戴上小睡帽，小白猫在月亮上数星星！",
+            title = "月亮晚安·小雪",
+            caption = "戴上小睡帽，小雪在月亮上数星星！",
             imageSource = RewardImageSource.Drawable(R.drawable.img_cat_reward_4),
             meowPhrase = "喵呜~ 摘一颗小星星送给你！"
         )

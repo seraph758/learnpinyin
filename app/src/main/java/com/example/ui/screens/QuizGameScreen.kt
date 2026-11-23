@@ -204,7 +204,7 @@ private fun QuizModeSelectionView(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "🐾 每次闯关 10 题，赢星星和猫猫拼图碎片",
+                            text = "🐾 每次闯关 10 题，赢星星和小雪拼图碎片",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -263,7 +263,7 @@ private fun QuizModeSelectionView(
                     ) {
                         RewardCardImage(
                             source = coverCard.imageSource,
-                            contentDescription = "小白猫拼图画册",
+                            contentDescription = "小雪拼图画册",
                             modifier = Modifier
                                 .size(52.dp)
                                 .clip(RoundedCornerShape(14.dp))
@@ -271,7 +271,7 @@ private fun QuizModeSelectionView(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "🐱 小白猫拼图画册（$completedCards/${rewardCards.size} 张完成）",
+                                text = "🐱 小雪拼图画册（$completedCards/${rewardCards.size} 张完成）",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Color(0xFF33262A)
                             )
@@ -283,7 +283,7 @@ private fun QuizModeSelectionView(
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = "打开小白猫拼图画册",
+                            contentDescription = "打开小雪拼图画册",
                             tint = PrimaryCoral
                         )
                     }
@@ -756,7 +756,7 @@ private fun CompletedQuizView(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_mascot_cheer),
-                    contentDescription = "点击听小白猫欢呼庆祝声",
+                    contentDescription = "点击听小雪欢呼庆祝声",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(160.dp)
@@ -785,7 +785,7 @@ private fun CompletedQuizView(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "点小白猫再听一次欢呼喵喵声",
+                        text = "点小雪再听一次欢呼喵喵声",
                         style = MaterialTheme.typography.labelMedium,
                         color = PrimaryCoral
                     )
@@ -856,9 +856,9 @@ private fun CompletedQuizView(
                         ) {
                             Text(
                                 text = if (state.newlyUnlockedPieces > 0)
-                                    "🧩 获得 +${state.newlyUnlockedPieces} 块小白猫拼图碎片！"
+                                    "🧩 获得 +${state.newlyUnlockedPieces} 块小雪拼图碎片！"
                                 else
-                                    "✨ 小白猫画册全部集齐啦！",
+                                    "✨ 小雪画册全部集齐啦！",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = PrimaryCoral,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -871,7 +871,7 @@ private fun CompletedQuizView(
                         )
                         Text(
                             text = if (unlockedInCard >= activeCard.pieceCount)
-                                "太棒了！这张小白猫画片已完全解锁！"
+                                "太棒了！这张小雪画片已完全解锁！"
                             else
                                 "再集 ${activeCard.pieceCount - unlockedInCard} 块就能拼出完整画片！",
                             style = MaterialTheme.typography.bodySmall,
@@ -887,7 +887,7 @@ private fun CompletedQuizView(
                         ) {
                             Icon(Icons.Rounded.Collections, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("查看小白猫画册")
+                            Text("查看小雪画册")
                         }
                     }
                 }
