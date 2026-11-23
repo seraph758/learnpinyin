@@ -75,6 +75,8 @@ fun BlendingLabScreen(
     onSelectInitial: (String) -> Unit,
     onSelectFinal: (String) -> Unit,
     onSelectTone: (PinyinTone) -> Unit,
+    onSpeakInitial: () -> Unit,
+    onSpeakFinal: () -> Unit,
     onSpeakResult: () -> Unit,
     onRandomize: () -> Unit,
     onSelectBatchItem: (BlendResult) -> Unit,
@@ -106,7 +108,12 @@ fun BlendingLabScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         TrainArtworkCard()
-                        BlendResultCard(state = state, onSpeakResult = onSpeakResult)
+                        BlendResultCard(
+                            state = state,
+                            onSpeakInitial = onSpeakInitial,
+                            onSpeakFinal = onSpeakFinal,
+                            onSpeakResult = onSpeakResult
+                        )
                         if (state.randomBatch.isNotEmpty()) {
                             RandomBlendBatchTray(
                                 batch = state.randomBatch,
@@ -199,7 +206,14 @@ fun BlendingLabScreen(
             ) {
                 item { BlendingHeader(onRandomize = onRandomize) }
                 item { TrainArtworkCard() }
-                item { BlendResultCard(state = state, onSpeakResult = onSpeakResult) }
+                item {
+                    BlendResultCard(
+                        state = state,
+                        onSpeakInitial = onSpeakInitial,
+                        onSpeakFinal = onSpeakFinal,
+                        onSpeakResult = onSpeakResult
+                    )
+                }
                 if (state.randomBatch.isNotEmpty()) {
                     item {
                         RandomBlendBatchTray(
@@ -418,14 +432,14 @@ private fun TrainArtworkCard() {
 @Composable
 private fun BlendResultCard(
     state: BlendingState,
+    onSpeakInitial: () -> Unit,
+    onSpeakFinal: () -> Unit,
     onSpeakResult: () -> Unit
 ) {
     val res = state.result
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .clickable(enabled = res.isValid, onClick = onSpeakResult)
             .testTag("blend_result_card"),
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -448,22 +462,72 @@ private fun BlendResultCard(
                     label = "声母",
                     value = state.selectedInitial,
                     color = PrimaryCoral,
-                    bg = PrimaryPeachContainer
+                    bg = PrimaryPeachContainer,
+                    onClick = onSpeakInitial,
+                    tag = "blend_car_initial"
                 )
                 Text("+", fontFamily = FredokaFontFamily, fontSize = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TrainCarPill(
                     label = "韵母",
                     value = state.selectedFinal,
                     color = SecondaryMint,
-                    bg = SecondaryMintContainer
+                    bg = SecondaryMintContainer,
+                    onClick = onSpeakFinal,
+                    tag = "blend_car_final"
                 )
                 Text("=", fontFamily = FredokaFontFamily, fontSize = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TrainCarPill(
                     label = state.selectedTone.shortTitle,
                     value = if (res.isValid) res.syllableWithTone else "?",
                     color = TertiarySky,
-                    bg = TertiarySkyContainer
+                    bg = TertiarySkyContainer,
+                    onClick = if (res.isValid) onSpeakResult else null,
+                    tag = "blend_car_result"
                 )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onSpeakInitial,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .testTag("blend_speak_initial_button"),
+                    shape = CircleShape,
+                    border = BorderStroke(1.4.dp, PrimaryCoral.copy(alpha = 0.55f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryCoral)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        contentDescription = "单独读声母 ${state.selectedInitial}",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    AutoFitSingleLineText("读声母 ${state.selectedInitial}")
+                }
+                OutlinedButton(
+                    onClick = onSpeakFinal,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .testTag("blend_speak_final_button"),
+                    shape = CircleShape,
+                    border = BorderStroke(1.4.dp, SecondaryMint.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = SecondaryMint)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        contentDescription = "单独读韵母 ${state.selectedFinal}",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    AutoFitSingleLineText("读韵母 ${state.selectedFinal}")
+                }
             }
 
             if (res.isValid) {
@@ -655,26 +719,51 @@ private fun TrainCarPill(
     label: String,
     value: String,
     color: Color,
-    bg: Color
+    bg: Color,
+    onClick: (() -> Unit)? = null,
+    tag: String? = null
 ) {
-    Column(
-        modifier = Modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(adaptiveCardTint(bg, color, 0.22f))
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    val pillModifier = Modifier
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(18.dp))
+        .let { m -> if (onClick != null) m.clickable(onClick = onClick) else m }
+        .let { m -> if (tag != null) m.testTag(tag) else m }
+
+    Surface(
+        modifier = pillModifier,
+        shape = RoundedCornerShape(18.dp),
+        color = adaptiveCardTint(bg, color, 0.22f),
+        border = if (onClick != null) BorderStroke(1.2.dp, color.copy(alpha = 0.4f)) else null
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = color
-        )
-        Text(
-            text = value,
-            fontFamily = FredokaFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 26.sp,
-            color = color
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = color
+                )
+                if (onClick != null) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        contentDescription = "朗读$label",
+                        tint = color,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            }
+            Text(
+                text = value,
+                fontFamily = FredokaFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 26.sp,
+                color = color
+            )
+        }
     }
 }

@@ -282,7 +282,8 @@ fun PinyinApp(
                                 onSpeakItem = viewModel::speakPinyinItem,
                                 onSpeakTone = viewModel::speakToneExample,
                                 onToggleMastered = viewModel::toggleMastered,
-                                onCompleteTracing = viewModel::completeTracing
+                                onCompleteTracing = viewModel::completeTracing,
+                                onTracingRejected = viewModel::playTracingRetrySound
                             )
                         }
 
@@ -304,7 +305,8 @@ fun PinyinApp(
                                     navController.navigate("detail/${target.id}") {
                                         popUpTo(ROUTE_DETAIL) { inclusive = true }
                                     }
-                                }
+                                },
+                                onTracingRejected = viewModel::playTracingRetrySound
                             )
                         }
 
@@ -314,6 +316,8 @@ fun PinyinApp(
                                 onSelectInitial = viewModel::selectBlendInitial,
                                 onSelectFinal = viewModel::selectBlendFinal,
                                 onSelectTone = viewModel::selectBlendTone,
+                                onSpeakInitial = viewModel::speakBlendInitial,
+                                onSpeakFinal = viewModel::speakBlendFinal,
                                 onSpeakResult = viewModel::speakCurrentBlend,
                                 onRandomize = viewModel::randomizeBlend,
                                 onSelectBatchItem = viewModel::selectBlendFromBatch,

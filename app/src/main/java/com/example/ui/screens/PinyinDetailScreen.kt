@@ -78,7 +78,8 @@ fun PinyinDetailScreen(
     onToggleMastered: () -> Unit,
     onCompleteTracing: () -> Unit,
     onNavigateItem: (PinyinItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTracingRejected: () -> Unit = {}
 ) {
     val currentIndex = uiState.allItems.indexOfFirst { it.id == item.id }
     val prevItem = if (currentIndex > 0) uiState.allItems[currentIndex - 1] else null
@@ -106,7 +107,8 @@ fun PinyinDetailScreen(
                 uiState = uiState,
                 onSpeakItem = onSpeakItem,
                 onSpeakTone = onSpeakTone,
-                onCompleteTracing = onCompleteTracing
+                onCompleteTracing = onCompleteTracing,
+                onTracingRejected = onTracingRejected
             )
         }
 
@@ -269,7 +271,8 @@ fun PinyinDetailBody(
     onSpeakItem: () -> Unit,
     onSpeakTone: (PinyinTone) -> Unit,
     onCompleteTracing: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTracingRejected: () -> Unit = {}
 ) {
     val accent = categoryAccentColor(item.category)
     val softBg = categoryContainerColor(item.category)
@@ -323,7 +326,8 @@ fun PinyinDetailBody(
                         symbol = item.symbol,
                         accent = accent,
                         tracingCount = tracingCount,
-                        onCompleteTracing = onCompleteTracing
+                        onCompleteTracing = onCompleteTracing,
+                        onValidationFailed = onTracingRejected
                     )
                     Spacer(Modifier.height(12.dp))
                 }
@@ -359,7 +363,8 @@ fun PinyinDetailBody(
                         symbol = item.symbol,
                         accent = accent,
                         tracingCount = tracingCount,
-                        onCompleteTracing = onCompleteTracing
+                        onCompleteTracing = onCompleteTracing,
+                        onValidationFailed = onTracingRejected
                     )
                 }
                 item { Spacer(Modifier.height(12.dp)) }
@@ -580,7 +585,8 @@ private fun TracingSectionCard(
     symbol: String,
     accent: Color,
     tracingCount: Int,
-    onCompleteTracing: () -> Unit
+    onCompleteTracing: () -> Unit,
+    onValidationFailed: () -> Unit = {}
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -593,6 +599,7 @@ private fun TracingSectionCard(
             accentColor = accent,
             tracingCount = tracingCount,
             onCompleteTracing = onCompleteTracing,
+            onValidationFailed = onValidationFailed,
             modifier = Modifier.padding(18.dp)
         )
     }

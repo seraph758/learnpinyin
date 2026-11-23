@@ -77,7 +77,8 @@ fun ExploreCardsScreen(
     onSpeakTone: (PinyinItem, PinyinTone) -> Unit,
     onToggleMastered: (String) -> Unit,
     onCompleteTracing: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTracingRejected: () -> Unit = {}
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val useSplitPane = maxWidth >= 800.dp
@@ -140,7 +141,8 @@ fun ExploreCardsScreen(
                             uiState = uiState,
                             onSpeakItem = { onSpeakItem(activeDetailItem) },
                             onSpeakTone = { tone -> onSpeakTone(activeDetailItem, tone) },
-                            onCompleteTracing = { onCompleteTracing(activeDetailItem.id) }
+                            onCompleteTracing = { onCompleteTracing(activeDetailItem.id) },
+                            onTracingRejected = onTracingRejected
                         )
                     }
                 }

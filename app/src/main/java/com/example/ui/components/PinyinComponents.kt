@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,7 +54,10 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -61,21 +66,31 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextPainter
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.PinyinCategory
 import com.example.model.PinyinTone
 import com.example.ui.theme.BerryPlum
+import com.example.ui.theme.ErrorRose
+import com.example.ui.theme.ErrorRoseContainer
 import com.example.ui.theme.FredokaFontFamily
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 import com.example.ui.theme.HoneyGold
 import com.example.ui.theme.HoneyGoldContainer
 import com.example.ui.theme.PrimaryCoral
@@ -401,6 +416,234 @@ private data class ColoredStroke(
     val points: List<Offset>
 )
 
+private sealed interface TracingCheckResult {
+    data object Passed : TracingCheckResult
+    data class Failed(val message: String) : TracingCheckResult
+}
+
+private fun evaluateTracingAccuracy(
+    symbol: String,
+    strokes: List<List<Offset>>,
+    canvasSize: IntSize,
+    density: Density,
+    textMeasurer: TextMeasurer
+): TracingCheckResult {
+    if (strokes.isEmpty() || canvasSize.width <= 0 || canvasSize.height <= 0) {
+        return TracingCheckResult.Failed("请先沿着灰色字母描一描，再提交检验哦！")
+    }
+
+    var totalStrokeLengthPx = 0f
+    var totalPointCount = 0
+    for (stroke in strokes) {
+        totalPointCount += stroke.size
+        for (i in 1 until stroke.size) {
+            val prev = stroke[i - 1]
+            val curr = stroke[i]
+            totalStrokeLengthPx += hypot(curr.x - prev.x, curr.y - prev.y)
+        }
+    }
+    val totalStrokeLengthDp = totalStrokeLengthPx / density.density
+    if (totalPointCount < 4 || totalStrokeLengthDp < 40f) {
+        return TracingCheckResult.Failed("笔画太短啦，请把整个字母描完整后再重新描写一遍！")
+    }
+    if (totalStrokeLengthDp > 950f) {
+        return TracingCheckResult.Failed("涂画线条太多啦，请沿着灰色字母工整地重新描写一遍！")
+    }
+
+    val gridH = 120
+    val aspect = canvasSize.width.toFloat() / canvasSize.height.toFloat()
+    val gridW = (gridH * aspect).roundToInt().coerceIn(80, 320)
+    val scaleX = gridW.toFloat() / canvasSize.width.toFloat()
+    val scaleY = gridH.toFloat() / canvasSize.height.toFloat()
+    val totalCells = gridW * gridH
+
+    val textResult = textMeasurer.measure(
+        text = AnnotatedString(symbol),
+        style = TextStyle(
+            fontFamily = FredokaFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 112.sp,
+            color = Color.Black
+        )
+    )
+
+    val bitmap = ImageBitmap(gridW, gridH, ImageBitmapConfig.Argb8888)
+    val offscreen = ComposeCanvas(bitmap)
+    offscreen.save()
+    offscreen.scale(scaleX, scaleY)
+    offscreen.translate(
+        (canvasSize.width - textResult.size.width) / 2f,
+        (canvasSize.height - textResult.size.height) / 2f
+    )
+    TextPainter.paint(offscreen, textResult)
+    offscreen.restore()
+
+    val pixels = IntArray(totalCells)
+    bitmap.readPixels(pixels)
+
+    val templateMask = BooleanArray(totalCells)
+    var templateCount = 0
+    var minTx = gridW
+    var maxTx = -1
+    var minTy = gridH
+    var maxTy = -1
+    for (y in 0 until gridH) {
+        val rowOffset = y * gridW
+        for (x in 0 until gridW) {
+            val idx = rowOffset + x
+            val alpha = (pixels[idx] ushr 24) and 0xFF
+            if (alpha > 32) {
+                templateMask[idx] = true
+                templateCount++
+                if (x < minTx) minTx = x
+                if (x > maxTx) maxTx = x
+                if (y < minTy) minTy = y
+                if (y > maxTy) maxTy = y
+            }
+        }
+    }
+    if (templateCount == 0 || maxTx < minTx || maxTy < minTy) {
+        return TracingCheckResult.Passed
+    }
+
+    val userMask = BooleanArray(totalCells)
+    var userCellCount = 0
+    for (stroke in strokes) {
+        if (stroke.isEmpty()) continue
+        fun markPoint(px: Float, py: Float) {
+            val gx = (px * scaleX).roundToInt().coerceIn(0, gridW - 1)
+            val gy = (py * scaleY).roundToInt().coerceIn(0, gridH - 1)
+            val idx = gy * gridW + gx
+            if (!userMask[idx]) {
+                userMask[idx] = true
+                userCellCount++
+            }
+        }
+        markPoint(stroke.first().x, stroke.first().y)
+        for (i in 1 until stroke.size) {
+            val p0 = stroke[i - 1]
+            val p1 = stroke[i]
+            val dist = hypot(p1.x - p0.x, p1.y - p0.y)
+            val steps = (dist / 2f).roundToInt().coerceAtLeast(1)
+            for (s in 1..steps) {
+                val t = s.toFloat() / steps.toFloat()
+                markPoint(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t)
+            }
+        }
+    }
+    if (userCellCount == 0) {
+        return TracingCheckResult.Failed("请沿着灰色字母描一描，再点击检验哦！")
+    }
+
+    val dpPerGridY = (canvasSize.height / density.density) / gridH.toFloat()
+    val toleranceR = (14f / dpPerGridY).roundToInt().coerceIn(5, 13)
+    val coverageR = (15f / dpPerGridY).roundToInt().coerceIn(6, 14)
+
+    fun computeBfsDistances(seeds: BooleanArray, maxDist: Int): IntArray {
+        val dist = IntArray(totalCells) { Int.MAX_VALUE }
+        val queue = IntArray(totalCells)
+        var head = 0
+        var tail = 0
+        for (i in 0 until totalCells) {
+            if (seeds[i]) {
+                dist[i] = 0
+                queue[tail++] = i
+            }
+        }
+        while (head < tail) {
+            val cur = queue[head++]
+            val curDist = dist[cur]
+            if (curDist >= maxDist) continue
+            val nextDist = curDist + 1
+            val x = cur % gridW
+            val y = cur / gridW
+            if (x > 0) {
+                val n = cur - 1
+                if (dist[n] > nextDist) {
+                    dist[n] = nextDist
+                    queue[tail++] = n
+                }
+            }
+            if (x + 1 < gridW) {
+                val n = cur + 1
+                if (dist[n] > nextDist) {
+                    dist[n] = nextDist
+                    queue[tail++] = n
+                }
+            }
+            if (y > 0) {
+                val n = cur - gridW
+                if (dist[n] > nextDist) {
+                    dist[n] = nextDist
+                    queue[tail++] = n
+                }
+            }
+            if (y + 1 < gridH) {
+                val n = cur + gridW
+                if (dist[n] > nextDist) {
+                    dist[n] = nextDist
+                    queue[tail++] = n
+                }
+            }
+        }
+        return dist
+    }
+
+    val distToTemplate = computeBfsDistances(templateMask, toleranceR + 1)
+    var onTrackCount = 0
+    for (i in 0 until totalCells) {
+        if (userMask[i] && distToTemplate[i] <= toleranceR) {
+            onTrackCount++
+        }
+    }
+    val onTrackRatio = onTrackCount.toFloat() / userCellCount.toFloat()
+    if (onTrackRatio < 0.72f) {
+        return TracingCheckResult.Failed("描得偏离字母轮廓太多啦，请沿着灰色字母重新描写一遍！")
+    }
+
+    val distToUser = computeBfsDistances(userMask, coverageR + 1)
+    var coveredTemplateCount = 0
+    val regionTotal = IntArray(16)
+    val regionHit = IntArray(16)
+    val spanW = (maxTx - minTx + 1).coerceAtLeast(1)
+    val spanH = (maxTy - minTy + 1).coerceAtLeast(1)
+
+    for (y in minTy..maxTy) {
+        val gy = (((y - minTy) * 4) / spanH).coerceIn(0, 3)
+        val rowOffset = y * gridW
+        for (x in minTx..maxTx) {
+            val idx = rowOffset + x
+            if (templateMask[idx]) {
+                val gx = (((x - minTx) * 4) / spanW).coerceIn(0, 3)
+                val regionIdx = gy * 4 + gx
+                regionTotal[regionIdx]++
+                if (distToUser[idx] <= coverageR) {
+                    coveredTemplateCount++
+                    regionHit[regionIdx]++
+                }
+            }
+        }
+    }
+
+    val coverageRatio = coveredTemplateCount.toFloat() / templateCount.toFloat()
+    var activeRegions = 0
+    var hitRegions = 0
+    for (r in 0 until 16) {
+        if (regionTotal[r] >= 3) {
+            activeRegions++
+            if (regionHit[r] > 0) {
+                hitRegions++
+            }
+        }
+    }
+    val regionRatio = if (activeRegions == 0) 1f else hitRegions.toFloat() / activeRegions.toFloat()
+    if (coverageRatio < 0.68f || regionRatio < 0.75f) {
+        return TracingCheckResult.Failed("还有部分笔画没有描完整哦，请对照灰色字母重新描写一遍！")
+    }
+
+    return TracingCheckResult.Passed
+}
+
 /**
  * Interactive finger-tracing pad inside 四线三格 for practicing Pinyin writing.
  */
@@ -410,7 +653,8 @@ fun TracingPadCanvas(
     accentColor: Color,
     tracingCount: Int,
     onCompleteTracing: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onValidationFailed: () -> Unit = {}
 ) {
     val crayonColors = remember {
         listOf(PrimaryCoral, SecondaryMint, TertiarySky, BerryPlum)
@@ -419,6 +663,10 @@ fun TracingPadCanvas(
     val completedStrokes = remember(symbol) { mutableStateListOf<ColoredStroke>() }
     var activePoints by remember(symbol) { mutableStateOf<List<Offset>>(emptyList()) }
     var celebrated by remember(symbol) { mutableStateOf(false) }
+    var validationError by remember(symbol) { mutableStateOf<String?>(null) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -467,7 +715,12 @@ fun TracingPadCanvas(
                 .height(210.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color(0xFFFFFDF9))
-                .border(2.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
+                .border(
+                    width = 2.dp,
+                    color = if (validationError != null) ErrorRose else accentColor.copy(alpha = 0.35f),
+                    shape = RoundedCornerShape(24.dp)
+                )
+                .onSizeChanged { canvasSize = it }
                 .testTag("tracing_canvas"),
             contentAlignment = Alignment.Center
         ) {
@@ -505,6 +758,10 @@ fun TracingPadCanvas(
                     .pointerInput(symbol, selectedCrayon) {
                         detectDragGestures(
                             onDragStart = { offset ->
+                                if (validationError != null) {
+                                    completedStrokes.clear()
+                                    validationError = null
+                                }
                                 celebrated = false
                                 activePoints = listOf(offset)
                             },
@@ -558,6 +815,36 @@ fun TracingPadCanvas(
             }
         }
 
+        AnimatedVisibility(visible = validationError != null) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("tracing_validation_error"),
+                shape = RoundedCornerShape(16.dp),
+                color = adaptiveCardTint(ErrorRoseContainer, ErrorRose, 0.22f),
+                border = BorderStroke(1.2.dp, ErrorRose.copy(alpha = 0.55f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ErrorOutline,
+                        contentDescription = "描写检验未通过",
+                        tint = ErrorRose,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = validationError.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isDarkPalette()) Color(0xFFFFB4C6) else Color(0xFF881337),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -567,6 +854,7 @@ fun TracingPadCanvas(
                     completedStrokes.clear()
                     activePoints = emptyList()
                     celebrated = false
+                    validationError = null
                 },
                 modifier = Modifier
                     .weight(1f)
@@ -587,8 +875,24 @@ fun TracingPadCanvas(
             Button(
                 onClick = {
                     if (completedStrokes.isNotEmpty() && !celebrated) {
-                        celebrated = true
-                        onCompleteTracing()
+                        when (val result = evaluateTracingAccuracy(
+                            symbol = symbol,
+                            strokes = completedStrokes.map { it.points },
+                            canvasSize = canvasSize,
+                            density = density,
+                            textMeasurer = textMeasurer
+                        )) {
+                            is TracingCheckResult.Passed -> {
+                                validationError = null
+                                celebrated = true
+                                onCompleteTracing()
+                            }
+                            is TracingCheckResult.Failed -> {
+                                validationError = result.message
+                                celebrated = false
+                                onValidationFailed()
+                            }
+                        }
                     }
                 },
                 enabled = completedStrokes.isNotEmpty() && !celebrated,

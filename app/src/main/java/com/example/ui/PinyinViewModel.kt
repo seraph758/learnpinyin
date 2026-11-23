@@ -243,6 +243,10 @@ class PinyinViewModel(
         }
     }
 
+    fun playTracingRetrySound() {
+        audioEngine.playGentleTryAgain()
+    }
+
     fun selectBlendInitial(initial: String) {
         val current = blendingState.value
         val result = PinyinBlender.blend(initial, current.selectedFinal, current.selectedTone)
@@ -268,6 +272,34 @@ class PinyinViewModel(
         if (result.isValid) {
             speakWord(result.sampleChar, tone)
         }
+    }
+
+    fun speakBlendInitial() {
+        val symbol = blendingState.value.selectedInitial
+        val item = PinyinCurriculum.allItems.firstOrNull {
+            it.category == PinyinCategory.INITIALS && it.symbol == symbol
+        } ?: return
+        val prefs = uiState.value.preferences
+        audioEngine.speakMandarin(
+            text = item.spokenSyllable,
+            slowSpeech = prefs.slowSpeech,
+            toneChime = null,
+            playChime = false
+        )
+    }
+
+    fun speakBlendFinal() {
+        val symbol = blendingState.value.selectedFinal
+        val item = PinyinCurriculum.allItems.firstOrNull {
+            it.category == PinyinCategory.FINALS && it.symbol == symbol
+        } ?: return
+        val prefs = uiState.value.preferences
+        audioEngine.speakMandarin(
+            text = item.spokenSyllable,
+            slowSpeech = prefs.slowSpeech,
+            toneChime = PinyinTone.FIRST,
+            playChime = prefs.toneChimeEnabled
+        )
     }
 
     fun randomizeBlend() {
