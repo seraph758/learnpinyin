@@ -57,19 +57,24 @@ import com.example.R
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SettingsVoice
+import androidx.compose.ui.text.style.TextAlign
 import com.example.audio.TtsEngineState
 import com.example.model.CatRewardsCatalog
 import com.example.model.PinyinCategory
 import com.example.model.PinyinItem
 import com.example.ui.PinyinUiState
+import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.CatRewardAlbumDialog
 import com.example.ui.components.RewardCardImage
 import com.example.ui.components.StarBadgePill
+import com.example.ui.components.adaptiveCardTint
 import com.example.ui.components.bouncyPressScale
 import com.example.ui.components.categoryAccentColor
 import com.example.ui.components.categoryContainerColor
+import com.example.ui.components.isDarkPalette
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.BerryPlumContainer
 import com.example.ui.theme.FredokaFontFamily
@@ -129,17 +134,24 @@ fun HomeScreen(
                                 .clip(CircleShape)
                                 .border(2.5.dp, PrimaryCoral.copy(alpha = 0.7f), CircleShape)
                         )
-                        Column {
-                            Text(
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        ) {
+                            AutoFitSingleLineText(
                                 text = "小雪学拼音",
                                 style = MaterialTheme.typography.headlineLarge,
                                 color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.testTag("home_app_title")
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_app_title")
                             )
-                            Text(
+                            AutoFitSingleLineText(
                                 text = "🐾 和小雪一起快乐学拼音",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
@@ -313,7 +325,9 @@ fun HomeScreen(
                 val unlockedTotal = CatRewardsCatalog.totalUnlockedPieces(cards, progressMap)
                 val totalPossible = CatRewardsCatalog.totalPossiblePieces(cards)
                 val completedCards = CatRewardsCatalog.completedCardsCount(cards, progressMap)
-                val coverCard = cards.firstOrNull() ?: CatRewardsCatalog.builtInCards.first()
+                val firstCompletedCard = cards.firstOrNull { card ->
+                    (progressMap[card.id] ?: 0) >= card.pieceCount
+                }
                 val albumInteraction = remember { MutableInteractionSource() }
                 Surface(
                     modifier = Modifier
@@ -326,7 +340,7 @@ fun HomeScreen(
                         ) { showCatAlbum = true }
                         .testTag("home_cat_album_card"),
                     shape = RoundedCornerShape(26.dp),
-                    color = PrimaryPeachContainer.copy(alpha = 0.72f),
+                    color = adaptiveCardTint(PrimaryPeachContainer.copy(alpha = 0.72f), PrimaryCoral, 0.20f),
                     border = BorderStroke(1.8.dp, PrimaryCoral.copy(alpha = 0.42f)),
                     shadowElevation = 1.5.dp
                 ) {
@@ -335,24 +349,47 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        RewardCardImage(
-                            source = coverCard.imageSource,
-                            contentDescription = "小雪拼图画册封面",
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .border(1.5.dp, Color.White, RoundedCornerShape(16.dp))
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "🐱 小雪拼图画册",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color(0xFF33262A)
+                        if (firstCompletedCard != null) {
+                            RewardCardImage(
+                                source = firstCompletedCard.imageSource,
+                                contentDescription = "小雪拼图画册封面",
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(1.5.dp, Color.White, RoundedCornerShape(16.dp))
                             )
-                            Text(
-                                text = "已集齐 $completedCards / ${cards.size} 张画片 · 碎片 $unlockedTotal/$totalPossible（闯关赢碎片）",
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(
+                                        if (isDarkPalette()) MaterialTheme.colorScheme.surface else Color.White
+                                    )
+                                    .border(1.5.dp, PrimaryCoral.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CardGiftcard,
+                                    contentDescription = "小雪神秘拼图画册",
+                                    tint = PrimaryCoral,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            AutoFitSingleLineText(
+                                text = "🎁 小雪神秘拼图画册",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            AutoFitSingleLineText(
+                                text = "已集齐 $completedCards/${cards.size} 张 · 碎片 $unlockedTotal/$totalPossible",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color(0xFF624D54)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                         Icon(
@@ -386,12 +423,14 @@ private fun TtsMissingNoticeBanner(
     onRetryAudio: () -> Unit
 ) {
     val isMissingData = ttsState is TtsEngineState.MissingChineseData
+    val dark = isDarkPalette()
+    val bannerInk = if (dark) HoneyGold else Color(0xFF78350F)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("tts_missing_banner"),
         shape = RoundedCornerShape(22.dp),
-        color = HoneyGoldContainer,
+        color = adaptiveCardTint(HoneyGoldContainer, HoneyGold, 0.20f),
         border = BorderStroke(1.5.dp, HoneyGold)
     ) {
         Column(
@@ -405,22 +444,23 @@ private fun TtsMissingNoticeBanner(
                 Icon(
                     imageVector = Icons.Rounded.SettingsVoice,
                     contentDescription = null,
-                    tint = Color(0xFFB45309)
+                    tint = bannerInk
                 )
-                Text(
+                AutoFitSingleLineText(
                     text = if (isMissingData) {
                         "未检测到中文语音包，拼音朗读暂时无声"
                     } else {
                         "未检测到系统文字转语音（TTS）引擎"
                     },
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color(0xFF78350F)
+                    color = bannerInk,
+                    modifier = Modifier.weight(1f)
                 )
             }
             Text(
                 text = "请在系统“文字转语音（TTS）”中下载或启用中文（普通话）语音包，然后点击重新检测即可正常发音。",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF78350F)
+                color = MaterialTheme.colorScheme.onSurface
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -435,7 +475,7 @@ private fun TtsMissingNoticeBanner(
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryCoral)
                 ) {
-                    Text(if (isMissingData) "安装中文语音包" else "打开语音设置")
+                    AutoFitSingleLineText(if (isMissingData) "安装中文语音包" else "打开语音设置")
                 }
                 OutlinedButton(
                     onClick = onOpenTtsSettings,
@@ -444,7 +484,7 @@ private fun TtsMissingNoticeBanner(
                         .testTag("tts_open_settings_button"),
                     shape = CircleShape
                 ) {
-                    Text("语音设置")
+                    AutoFitSingleLineText("语音设置")
                 }
                 OutlinedButton(
                     onClick = onRetryAudio,
@@ -517,7 +557,7 @@ private fun HeroGardenBanner(
                     color = HoneyGoldContainer,
                     border = BorderStroke(1.2.dp, HoneyGold.copy(alpha = 0.5f))
                 ) {
-                    Text(
+                    AutoFitSingleLineText(
                         text = "🐾 已掌握 $masteredCount / $totalCount 个拼音",
                         style = MaterialTheme.typography.labelMedium,
                         color = Color(0xFF78350F),
@@ -525,11 +565,18 @@ private fun HeroGardenBanner(
                     )
                 }
 
-                Column(modifier = Modifier.fillMaxWidth(0.64f)) {
-                    Text(
-                        text = "和小雪一起\n开启拼音大冒险",
+                Column(modifier = Modifier.fillMaxWidth(0.66f)) {
+                    AutoFitSingleLineText(
+                        text = "和小雪一起",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = Color(0xFF33262A)
+                        color = Color(0xFF33262A),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    AutoFitSingleLineText(
+                        text = "开启拼音大冒险",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color(0xFF33262A),
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(10.dp))
                     LinearProgressIndicator(
@@ -559,7 +606,7 @@ private fun DailyFeaturedCard(
     modifier: Modifier = Modifier
 ) {
     val accent = categoryAccentColor(featured.category)
-    val softBg = categoryContainerColor(featured.category)
+    val softBg = adaptiveCardTint(categoryContainerColor(featured.category), accent, 0.22f)
     val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
@@ -588,6 +635,9 @@ private fun DailyFeaturedCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -597,10 +647,11 @@ private fun DailyFeaturedCard(
                             tint = HoneyGold,
                             modifier = Modifier.size(18.dp)
                         )
-                        Text(
+                        AutoFitSingleLineText(
                             text = "今日小明星 · ${featured.category.badge}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = accent
+                            color = accent,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                     Surface(shape = CircleShape, color = accent) {
@@ -637,18 +688,19 @@ private fun DailyFeaturedCard(
                             color = accent
                         )
                     }
-                    Column {
-                        Text(
+                    Column(modifier = Modifier.weight(1f)) {
+                        AutoFitSingleLineText(
                             text = "${featured.emoji} ${featured.sampleWord} (${featured.samplePinyin})",
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(4.dp))
-                        Text(
+                        AutoFitSingleLineText(
                             text = featured.mnemonic,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -687,23 +739,25 @@ private fun DailyFeaturedCard(
                             tint = HoneyGold,
                             modifier = Modifier.size(16.dp)
                         )
-                        Text(
+                        AutoFitSingleLineText(
                             text = "今日小明星 · ${featured.category.badge}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = accent
+                            color = accent,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                     Spacer(Modifier.height(2.dp))
-                    Text(
+                    AutoFitSingleLineText(
                         text = "${featured.emoji} ${featured.sampleWord} (${featured.samplePinyin})",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Text(
+                    AutoFitSingleLineText(
                         text = featured.mnemonic,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 Surface(shape = CircleShape, color = accent) {
@@ -735,7 +789,7 @@ private fun KingdomCard(
     modifier: Modifier = Modifier
 ) {
     val accent = categoryAccentColor(category)
-    val container = categoryContainerColor(category)
+    val container = adaptiveCardTint(categoryContainerColor(category), accent, 0.22f)
     val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
@@ -790,22 +844,26 @@ private fun KingdomCard(
                         )
                     }
                 }
-                Text(
+                AutoFitSingleLineText(
                     text = category.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Text(
+                AutoFitSingleLineText(
                     text = category.subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Text(
+                AutoFitSingleLineText(
                     text = previewLetters,
-                    fontFamily = FredokaFontFamily,
-                    fontSize = 14.sp,
-                    color = accent
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = FredokaFontFamily,
+                        fontSize = 14.sp
+                    ),
+                    color = accent,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         } else {
@@ -837,10 +895,11 @@ private fun KingdomCard(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
+                        AutoFitSingleLineText(
                             text = category.title,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
@@ -854,17 +913,21 @@ private fun KingdomCard(
                             )
                         }
                     }
-                    Text(
+                    AutoFitSingleLineText(
                         text = category.subtitle,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(
+                    AutoFitSingleLineText(
                         text = previewLetters,
-                        fontFamily = FredokaFontFamily,
-                        fontSize = 14.sp,
-                        color = accent
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FredokaFontFamily,
+                            fontSize = 14.sp
+                        ),
+                        color = accent,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 Icon(
@@ -889,6 +952,7 @@ private fun QuickActionTile(
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val dark = isDarkPalette()
     Surface(
         modifier = modifier
             .bouncyPressScale(interactionSource)
@@ -900,7 +964,7 @@ private fun QuickActionTile(
             )
             .testTag(tag),
         shape = RoundedCornerShape(28.dp),
-        color = container,
+        color = adaptiveCardTint(container, accent, 0.20f),
         border = BorderStroke(1.8.dp, accent.copy(alpha = 0.32f)),
         shadowElevation = 1.5.dp
     ) {
@@ -912,7 +976,7 @@ private fun QuickActionTile(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.85f)),
+                    .background(if (dark) MaterialTheme.colorScheme.surface else Color.White.copy(alpha = 0.88f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -922,15 +986,17 @@ private fun QuickActionTile(
                     modifier = Modifier.size(24.dp)
                 )
             }
-            Text(
+            AutoFitSingleLineText(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = Color(0xFF23201E)
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth()
             )
-            Text(
+            AutoFitSingleLineText(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF544B45)
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

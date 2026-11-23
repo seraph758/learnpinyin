@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,8 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -54,11 +57,18 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,6 +95,96 @@ fun categoryContainerColor(category: PinyinCategory): Color = when (category) {
     PinyinCategory.INITIALS -> PrimaryPeachContainer
     PinyinCategory.FINALS -> SecondaryMintContainer
     PinyinCategory.WHOLE_SYLLABLES -> TertiarySkyContainer
+}
+
+@Composable
+fun isDarkPalette(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+@Composable
+fun adaptiveCardTint(lightContainer: Color, accent: Color, darkAlpha: Float = 0.18f): Color {
+    return if (isDarkPalette()) {
+        accent.copy(alpha = darkAlpha).compositeOver(MaterialTheme.colorScheme.surface)
+    } else {
+        lightContainer
+    }
+}
+
+/**
+ * Automatically shrinks font size smoothly to keep labels/titles/subtitles on a single line
+ * without orphan 1-2 character wrapping on narrow phone screens or larger font scales.
+ */
+@Composable
+fun AutoFitSingleLineText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    color: Color = Color.Unspecified,
+    fontWeight: FontWeight? = null,
+    textAlign: TextAlign = TextAlign.Start,
+    minFontSize: TextUnit = 10.sp
+) {
+    val resolvedColor = if (color != Color.Unspecified) color else LocalContentColor.current
+    val baseStyle = style.merge(
+        TextStyle(
+            color = resolvedColor,
+            fontWeight = fontWeight ?: style.fontWeight
+        )
+    )
+    val baseFontSp = if (baseStyle.fontSize != TextUnit.Unspecified) baseStyle.fontSize.value else 14f
+    val minFontSp = minOf(baseFontSp, minFontSize.value)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+
+    val boxAlignment = when (textAlign) {
+        TextAlign.Center -> Alignment.Center
+        TextAlign.End -> Alignment.CenterEnd
+        else -> Alignment.CenterStart
+    }
+
+    BoxWithConstraints(
+        modifier = modifier,
+        contentAlignment = boxAlignment
+    ) {
+        val maxPx = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
+        val fittedSizeSp = remember(text, baseStyle, maxPx, density.fontScale, minFontSp) {
+            if (maxPx == Int.MAX_VALUE || maxPx <= 0) {
+                baseFontSp
+            } else {
+                var candidate = baseFontSp
+                while (candidate > minFontSp) {
+                    val result = textMeasurer.measure(
+                        text = text,
+                        style = baseStyle.copy(fontSize = candidate.sp),
+                        maxLines = 1,
+                        softWrap = false,
+                        constraints = Constraints(maxWidth = Int.MAX_VALUE)
+                    )
+                    if (result.size.width <= maxPx) break
+                    candidate = (candidate - 0.5f).coerceAtLeast(minFontSp)
+                }
+                candidate
+            }
+        }
+
+        val scaleRatio = if (baseFontSp > 0f) fittedSizeSp / baseFontSp else 1f
+        val adjustedLineHeight = if (baseStyle.lineHeight != TextUnit.Unspecified) {
+            (baseStyle.lineHeight.value * scaleRatio).sp
+        } else {
+            TextUnit.Unspecified
+        }
+
+        Text(
+            text = text,
+            style = baseStyle.copy(
+                fontSize = fittedSizeSp.sp,
+                lineHeight = adjustedLineHeight
+            ),
+            textAlign = textAlign,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 fun Modifier.bouncyPressScale(
@@ -329,10 +429,13 @@ fun TracingPadCanvas(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
+            AutoFitSingleLineText(
                 text = "用手指描一描 ($tracingCount 次)",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 crayonColors.forEach { crayon ->
@@ -478,7 +581,7 @@ fun TracingPadCanvas(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(6.dp))
-                Text("清除重写")
+                AutoFitSingleLineText("清除重写")
             }
 
             Button(
@@ -505,7 +608,7 @@ fun TracingPadCanvas(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(if (celebrated) "太棒了 +1★" else "完成描红 +1★")
+                AutoFitSingleLineText(if (celebrated) "太棒了 +1★" else "完成描红 +1★")
             }
         }
     }

@@ -66,21 +66,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.LearningStatsEntity
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.model.CatRewardCard
-import com.example.model.CatRewardsCatalog
 import com.example.model.QuizMode
 import com.example.ui.QuizScreenState
+import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.CatPuzzleThumbnail
 import com.example.ui.components.CatRewardAlbumDialog
-import com.example.ui.components.RewardCardImage
 import com.example.ui.components.SoundButton
 import com.example.ui.components.StarBadgePill
+import com.example.ui.components.adaptiveCardTint
 import com.example.ui.components.bouncyPressScale
+import com.example.ui.components.isDarkPalette
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.BerryPlumContainer
 import com.example.ui.theme.ErrorRose
@@ -118,10 +118,7 @@ fun QuizGameScreen(
         is QuizScreenState.ModeSelection -> {
             QuizModeSelectionView(
                 stats = stats,
-                rewardCards = rewardCards,
-                rewardProgressMap = rewardProgressMap,
                 onStartQuiz = onStartQuiz,
-                onOpenCatAlbum = { showCatAlbum = true },
                 modifier = modifier
             )
         }
@@ -168,10 +165,7 @@ private data class QuizModeStyle(
 @Composable
 private fun QuizModeSelectionView(
     stats: LearningStatsEntity,
-    rewardCards: List<CatRewardCard>,
-    rewardProgressMap: Map<String, Int>,
     onStartQuiz: (QuizMode) -> Unit,
-    onOpenCatAlbum: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val modeCards = listOf(
@@ -197,16 +191,22 @@ private fun QuizModeSelectionView(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp)
+                    ) {
+                        AutoFitSingleLineText(
                             text = "🎮 趣味闯关",
                             style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        Text(
-                            text = "🐾 每次闯关 10 题，赢星星和小雪拼图碎片",
+                        AutoFitSingleLineText(
+                            text = "🐾 每次 10 题，赢星星与神秘拼图",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                     StarBadgePill(stars = stats.totalStars)
@@ -229,64 +229,9 @@ private fun QuizModeSelectionView(
                         title = "最高连胜",
                         value = "${stats.bestStreak} 连对",
                         bg = HoneyGoldContainer,
-                        accent = Color(0xFFB45309),
+                        accent = HoneyGold,
                         modifier = Modifier.weight(1f)
                     )
-                }
-            }
-
-            item {
-                val completedCards = CatRewardsCatalog.completedCardsCount(rewardCards, rewardProgressMap)
-                val unlockedTotal = CatRewardsCatalog.totalUnlockedPieces(rewardCards, rewardProgressMap)
-                val totalPossible = CatRewardsCatalog.totalPossiblePieces(rewardCards)
-                val coverCard = rewardCards.firstOrNull() ?: CatRewardsCatalog.builtInCards.first()
-                val albumInteraction = remember { MutableInteractionSource() }
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .bouncyPressScale(albumInteraction)
-                        .clip(RoundedCornerShape(24.dp))
-                        .clickable(
-                            interactionSource = albumInteraction,
-                            indication = androidx.compose.material3.ripple(),
-                            onClick = onOpenCatAlbum
-                        )
-                        .testTag("quiz_cat_album_card"),
-                    shape = RoundedCornerShape(24.dp),
-                    color = PrimaryPeachContainer.copy(alpha = 0.78f),
-                    border = BorderStroke(1.8.dp, PrimaryCoral.copy(alpha = 0.45f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        RewardCardImage(
-                            source = coverCard.imageSource,
-                            contentDescription = "小雪拼图画册",
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(1.5.dp, Color.White, RoundedCornerShape(14.dp))
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "🐱 小雪拼图画册（$completedCards/${rewardCards.size} 张完成）",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color(0xFF33262A)
-                            )
-                            Text(
-                                text = "已收集 $unlockedTotal/$totalPossible 块碎片，通关即可解锁新图鉴！",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF624D54)
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = "打开小雪拼图画册",
-                            tint = PrimaryCoral
-                        )
-                    }
                 }
             }
 
@@ -341,11 +286,22 @@ private fun StatChipCard(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
-        color = bg
+        color = adaptiveCardTint(bg, accent, 0.22f),
+        border = BorderStroke(1.2.dp, accent.copy(alpha = 0.28f))
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text(text = title, style = MaterialTheme.typography.labelMedium, color = accent)
-            Text(text = value, style = MaterialTheme.typography.titleLarge, color = Color(0xFF2B2420))
+            AutoFitSingleLineText(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = accent,
+                modifier = Modifier.fillMaxWidth()
+            )
+            AutoFitSingleLineText(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -360,6 +316,7 @@ private fun QuizModeCard(
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val tintedContainer = adaptiveCardTint(container, accent, 0.22f)
     Surface(
         modifier = modifier
             .bouncyPressScale(interactionSource)
@@ -372,7 +329,7 @@ private fun QuizModeCard(
             .testTag("quiz_mode_${mode.name.lowercase()}"),
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(2.dp, accent.copy(alpha = 0.35f)),
+        border = BorderStroke(1.8.dp, accent.copy(alpha = 0.35f)),
         shadowElevation = 2.dp
     ) {
         Row(
@@ -384,7 +341,7 @@ private fun QuizModeCard(
                 modifier = Modifier
                     .size(58.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(container),
+                    .background(tintedContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -395,25 +352,26 @@ private fun QuizModeCard(
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
-                Surface(shape = CircleShape, color = container) {
-                    Text(
+                Surface(shape = CircleShape, color = tintedContainer) {
+                    AutoFitSingleLineText(
                         text = mode.badge,
                         style = MaterialTheme.typography.labelMedium,
                         color = accent,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(
+                AutoFitSingleLineText(
                     text = mode.title,
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Text(
+                AutoFitSingleLineText(
                     text = mode.subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -476,7 +434,7 @@ private fun ActiveQuizView(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (state.streak >= 2) {
-                    Surface(shape = CircleShape, color = HoneyGoldContainer) {
+                    Surface(shape = CircleShape, color = adaptiveCardTint(HoneyGoldContainer, HoneyGold, 0.24f)) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -665,10 +623,15 @@ private fun QuizOptionsAndFeedback(
         }
 
         AnimatedVisibility(visible = answered) {
+            val dark = isDarkPalette()
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                color = if (isCorrect) SuccessGreenContainer else HoneyGoldContainer
+                color = if (isCorrect) {
+                    adaptiveCardTint(SuccessGreenContainer, SuccessGreen, 0.22f)
+                } else {
+                    adaptiveCardTint(HoneyGoldContainer, HoneyGold, 0.22f)
+                }
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -681,18 +644,19 @@ private fun QuizOptionsAndFeedback(
                         Icon(
                             imageVector = if (isCorrect) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.VolumeUp,
                             contentDescription = null,
-                            tint = if (isCorrect) SuccessGreen else Color(0xFFB45309)
+                            tint = if (isCorrect) SuccessGreen else HoneyGold
                         )
-                        Text(
+                        AutoFitSingleLineText(
                             text = if (isCorrect) "答对啦！真棒！" else "差一点点，记住小口诀：",
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (isCorrect) SuccessGreen else Color(0xFF78350F)
+                            color = if (isCorrect) SuccessGreen else if (dark) HoneyGold else Color(0xFF78350F),
+                            modifier = Modifier.weight(1f)
                         )
                     }
                     Text(
                         text = explanation,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF2B2420)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Button(
                         onClick = onNextQuestion,
@@ -706,7 +670,7 @@ private fun QuizOptionsAndFeedback(
                             containerColor = if (isCorrect) SuccessGreen else PrimaryCoral
                         )
                     ) {
-                        Text(if (isLastQuestion) "查看闯关成绩" else "下一题")
+                        AutoFitSingleLineText(if (isLastQuestion) "查看闯关成绩" else "下一题")
                     }
                 }
             }
@@ -767,7 +731,7 @@ private fun CompletedQuizView(
             Spacer(Modifier.height(8.dp))
             Surface(
                 shape = CircleShape,
-                color = PrimaryPeachContainer,
+                color = adaptiveCardTint(PrimaryPeachContainer, PrimaryCoral, 0.22f),
                 border = BorderStroke(1.dp, PrimaryCoral.copy(alpha = 0.4f)),
                 modifier = Modifier
                     .clip(CircleShape)
@@ -784,7 +748,7 @@ private fun CompletedQuizView(
                         tint = PrimaryCoral,
                         modifier = Modifier.size(16.dp)
                     )
-                    Text(
+                    AutoFitSingleLineText(
                         text = "点小雪再听一次欢呼喵喵声",
                         style = MaterialTheme.typography.labelMedium,
                         color = PrimaryCoral
@@ -792,23 +756,25 @@ private fun CompletedQuizView(
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text(
+            AutoFitSingleLineText(
                 text = if (state.score >= 8) "🐱 喵呜！拼音小达人！" else "🐱 喵~ 表现很棒，继续加油！",
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(6.dp))
-            Text(
+            AutoFitSingleLineText(
                 text = "本次答对 ${state.score} / ${state.totalQuestions} 题 · 最高连对 ${state.maxStreak} 题",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(14.dp))
             Surface(
                 shape = CircleShape,
-                color = HoneyGoldContainer,
+                color = adaptiveCardTint(HoneyGoldContainer, HoneyGold, 0.24f),
                 border = BorderStroke(1.5.dp, HoneyGold)
             ) {
                 Row(
@@ -817,16 +783,16 @@ private fun CompletedQuizView(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(Icons.Rounded.Star, contentDescription = null, tint = HoneyGold)
-                    Text(
+                    AutoFitSingleLineText(
                         text = "获得 +${state.earnedStars} 颗小星星",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color(0xFF78350F)
+                        color = if (isDarkPalette()) HoneyGold else Color(0xFF78350F)
                     )
                 }
             }
             Spacer(Modifier.height(16.dp))
 
-            // White cat puzzle piece reward card
+            // Mystery cat puzzle piece reward card
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -852,11 +818,11 @@ private fun CompletedQuizView(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = PrimaryPeachContainer
+                            color = adaptiveCardTint(PrimaryPeachContainer, PrimaryCoral, 0.22f)
                         ) {
-                            Text(
+                            AutoFitSingleLineText(
                                 text = if (state.newlyUnlockedPieces > 0)
-                                    "🧩 获得 +${state.newlyUnlockedPieces} 块小雪拼图碎片！"
+                                    "🧩 获得 +${state.newlyUnlockedPieces} 块神秘拼图！"
                                 else
                                     "✨ 小雪画册全部集齐啦！",
                                 style = MaterialTheme.typography.labelMedium,
@@ -864,18 +830,24 @@ private fun CompletedQuizView(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
-                        Text(
-                            text = "${activeCard.title} ($unlockedInCard/${activeCard.pieceCount} 块)",
+                        AutoFitSingleLineText(
+                            text = if (unlockedInCard >= activeCard.pieceCount) {
+                                "${activeCard.title} ($unlockedInCard/${activeCard.pieceCount} 块)"
+                            } else {
+                                "神秘画片进度 ($unlockedInCard/${activeCard.pieceCount} 块)"
+                            },
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        Text(
+                        AutoFitSingleLineText(
                             text = if (unlockedInCard >= activeCard.pieceCount)
-                                "太棒了！这张小雪画片已完全解锁！"
+                                "太棒了！这张神秘画片已完整解锁！"
                             else
                                 "再集 ${activeCard.pieceCount - unlockedInCard} 块就能拼出完整画片！",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedButton(
                             onClick = onOpenCatAlbum,
@@ -887,7 +859,7 @@ private fun CompletedQuizView(
                         ) {
                             Icon(Icons.Rounded.Collections, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("查看小雪画册")
+                            AutoFitSingleLineText("🎁 打开神秘画册")
                         }
                     }
                 }
@@ -907,7 +879,7 @@ private fun CompletedQuizView(
                         .testTag("quiz_back_modes_button"),
                     shape = CircleShape
                 ) {
-                    Text("换个玩法")
+                    AutoFitSingleLineText("换个玩法")
                 }
                 Button(
                     onClick = onPlayAgain,
@@ -920,7 +892,7 @@ private fun CompletedQuizView(
                 ) {
                     Icon(Icons.Rounded.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("再玩一次")
+                    AutoFitSingleLineText("再玩一次")
                 }
             }
         }

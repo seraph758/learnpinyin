@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lock
@@ -44,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
@@ -66,6 +68,7 @@ import com.example.ui.theme.HoneyGold
 import com.example.ui.theme.HoneyGoldContainer
 import com.example.ui.theme.PrimaryCoral
 import com.example.ui.theme.PrimaryPeachContainer
+import com.example.ui.theme.SecondaryMint
 import com.example.ui.theme.SecondaryMintContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -104,7 +107,7 @@ fun RewardCardImage(
                 )
             } else {
                 Box(
-                    modifier = modifier.background(PrimaryPeachContainer),
+                    modifier = modifier.background(adaptiveCardTint(PrimaryPeachContainer, PrimaryCoral)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -130,68 +133,106 @@ fun CatPuzzleThumbnail(
     val isComplete = clamped >= totalInCard
     val rows = card.gridRows
     val cols = card.gridCols
+    val dark = isDarkPalette()
+    val tileBackdrop = if (dark) Color(0xFF3A2B32) else Color(0xFFFCE8F0)
+    val tileCardSurface = if (dark) Color(0xFF4B3740) else Color(0xFFFFFFFF)
 
     Box(
         modifier = modifier
             .aspectRatio(1f)
             .clip(RoundedCornerShape(22.dp))
-            .background(PrimaryPeachContainer)
+            .background(tileBackdrop)
     ) {
-        RewardCardImage(
-            source = card.imageSource,
-            contentDescription = card.title,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        if (!isComplete) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                for (row in 0 until rows) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
+        if (clamped == 0) {
+            // Completely hidden mystery cover before first piece is unlocked
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            colors = if (dark) {
+                                listOf(Color(0xFF422A36), Color(0xFF332638))
+                            } else {
+                                listOf(Color(0xFFFFE5EE), Color(0xFFF3E8FF))
+                            }
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(12.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (dark) Color(0xFF563746) else Color.White,
+                        border = BorderStroke(1.5.dp, PrimaryCoral.copy(alpha = 0.45f))
                     ) {
-                        for (col in 0 until cols) {
-                            val pieceIdx = row * cols + col
-                            val isPieceUnlocked = pieceIdx < clamped
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .background(
-                                        if (isPieceUnlocked) Color.Transparent
-                                        else Color(0xFFFDEBF1).copy(alpha = 0.94f)
-                                    )
-                                    .padding(2.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (!isPieceUnlocked) {
-                                    Surface(
-                                        shape = RoundedCornerShape(if (cols >= 3) 10.dp else 14.dp),
-                                        color = Color.White.copy(alpha = 0.86f),
-                                        border = BorderStroke(1.2.dp, PrimaryCoral.copy(alpha = 0.35f)),
-                                        modifier = Modifier.fillMaxSize()
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.fillMaxSize(),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
+                        Icon(
+                            imageVector = Icons.Rounded.CardGiftcard,
+                            contentDescription = "神秘盲盒画片",
+                            tint = PrimaryCoral,
+                            modifier = Modifier
+                                .padding(12.dp)
+                                .size(30.dp)
+                        )
+                    }
+                    AutoFitSingleLineText(
+                        text = "神秘盲盒 · ${totalInCard}块碎片",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (dark) Color(0xFFFFC1D1) else PrimaryCoral,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            RewardCardImage(
+                source = card.imageSource,
+                contentDescription = card.title,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            if (!isComplete) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    for (row in 0 until rows) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        ) {
+                            for (col in 0 until cols) {
+                                val pieceIdx = row * cols + col
+                                val isPieceUnlocked = pieceIdx < clamped
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .background(if (isPieceUnlocked) Color.Transparent else tileBackdrop)
+                                        .padding(2.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!isPieceUnlocked) {
+                                        Surface(
+                                            shape = RoundedCornerShape(if (cols >= 3) 10.dp else 14.dp),
+                                            color = tileCardSurface,
+                                            border = BorderStroke(1.2.dp, PrimaryCoral.copy(alpha = 0.4f)),
+                                            modifier = Modifier.fillMaxSize()
                                         ) {
-                                            Text(
-                                                text = "🧩",
-                                                fontSize = if (cols >= 3) 14.sp else 18.sp
-                                            )
-                                            if (rows <= 2 && cols <= 2) {
+                                            Column(
+                                                modifier = Modifier.fillMaxSize(),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
                                                 Text(
-                                                    text = "碎片 ${pieceIdx + 1}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = PrimaryCoral
+                                                    text = "🧩",
+                                                    fontSize = if (cols >= 3) 14.sp else 18.sp
                                                 )
-                                            } else {
                                                 Text(
-                                                    text = "${pieceIdx + 1}",
+                                                    text = if (rows <= 2 && cols <= 2) "碎片 ${pieceIdx + 1}" else "${pieceIdx + 1}",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = PrimaryCoral
+                                                    color = PrimaryCoral,
+                                                    maxLines = 1
                                                 )
                                             }
                                         }
@@ -201,22 +242,22 @@ fun CatPuzzleThumbnail(
                         }
                     }
                 }
-            }
-        } else {
-            Surface(
-                shape = CircleShape,
-                color = HoneyGoldContainer,
-                border = BorderStroke(1.2.dp, HoneyGold),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-            ) {
-                Text(
-                    text = "✨ 已集齐",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF78350F),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
+            } else {
+                Surface(
+                    shape = CircleShape,
+                    color = HoneyGoldContainer,
+                    border = BorderStroke(1.2.dp, HoneyGold),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                ) {
+                    Text(
+                        text = "✨ 已集齐",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF78350F),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
             }
         }
     }
@@ -232,6 +273,7 @@ fun CatRewardAlbumDialog(
     val completedCount = CatRewardsCatalog.completedCardsCount(cards, progressMap)
     val totalUnlockedPieces = CatRewardsCatalog.totalUnlockedPieces(cards, progressMap)
     val totalPossiblePieces = CatRewardsCatalog.totalPossiblePieces(cards)
+    val dark = isDarkPalette()
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -245,7 +287,7 @@ fun CatRewardAlbumDialog(
                 .testTag("cat_reward_album_dialog"),
             shape = RoundedCornerShape(32.dp),
             color = MaterialTheme.colorScheme.background,
-            border = BorderStroke(2.dp, PrimaryCoral.copy(alpha = 0.4f)),
+            border = BorderStroke(2.dp, PrimaryCoral.copy(alpha = 0.45f)),
             shadowElevation = 6.dp
         ) {
             BoxWithConstraints {
@@ -255,24 +297,33 @@ fun CatRewardAlbumDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(PrimaryPeachContainer.copy(alpha = 0.65f))
+                            .background(adaptiveCardTint(PrimaryPeachContainer.copy(alpha = 0.72f), PrimaryCoral, 0.22f))
                             .padding(horizontal = 20.dp, vertical = 14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "🐱 小雪拼图画册",
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 10.dp)
+                        ) {
+                            AutoFitSingleLineText(
+                                text = "🎁 小雪神秘拼图画册",
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onBackground
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.fillMaxWidth()
                             )
-                            Text(
-                                text = "已集齐 $completedCount / ${cards.size} 张画片 · 共 $totalUnlockedPieces / $totalPossiblePieces 块碎片",
+                            AutoFitSingleLineText(
+                                text = "已集齐 $completedCount / ${cards.size} 张 · 碎片 $totalUnlockedPieces / $totalPossiblePieces",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
-                        Surface(shape = CircleShape, color = Color.White) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
                             IconButton(
                                 onClick = onDismiss,
                                 modifier = Modifier
@@ -297,7 +348,7 @@ fun CatRewardAlbumDialog(
                             .fillMaxWidth()
                             .height(8.dp),
                         color = PrimaryCoral,
-                        trackColor = Color.White,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         strokeCap = StrokeCap.Round
                     )
 
@@ -314,10 +365,12 @@ fun CatRewardAlbumDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
-                                    rowCards.forEach { card ->
+                                    rowCards.forEachIndexed { colIdx, card ->
+                                        val globalIndex = rowIdx * 2 + colIdx
                                         val pieces = (progressMap[card.id] ?: 0).coerceIn(0, card.pieceCount)
                                         CatAlbumCardItem(
                                             card = card,
+                                            cardIndex = globalIndex,
                                             unlockedPieces = pieces,
                                             onClick = {
                                                 if (pieces > 0) {
@@ -338,6 +391,7 @@ fun CatRewardAlbumDialog(
                                 val pieces = (progressMap[card.id] ?: 0).coerceIn(0, card.pieceCount)
                                 CatAlbumCardItem(
                                     card = card,
+                                    cardIndex = idx,
                                     unlockedPieces = pieces,
                                     onClick = {
                                         if (pieces > 0) {
@@ -352,13 +406,13 @@ fun CatRewardAlbumDialog(
                         item {
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
-                                color = SecondaryMintContainer,
+                                color = adaptiveCardTint(SecondaryMintContainer, SecondaryMint, 0.2f),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "💡 每次完成 10 道闯关小游戏即可获得 1 块拼图碎片，答对 8 题及以上直接奖励 2 块碎片哦！点击画片听小雪的欢呼猫叫声~",
+                                    text = "💡 每次完成 10 道闯关即可获得 1 块神秘碎片，答对 8 题及以上直接奖励 2 块碎片哦！",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = Color(0xFF1F4E46),
+                                    color = if (dark) Color(0xFFB5F0E3) else Color(0xFF1F4E46),
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(12.dp)
                                 )
@@ -374,6 +428,7 @@ fun CatRewardAlbumDialog(
 @Composable
 private fun CatAlbumCardItem(
     card: CatRewardCard,
+    cardIndex: Int,
     unlockedPieces: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -415,27 +470,32 @@ private fun CatAlbumCardItem(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = card.title,
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
+                    AutoFitSingleLineText(
+                        text = if (isUnlockedAny) card.title else "神秘盲盒画片 #${cardIndex + 1}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Text(
+                    AutoFitSingleLineText(
                         text = when {
                             isComplete -> card.caption
-                            isUnlockedAny -> "已解锁 $unlockedPieces / ${card.pieceCount} 块碎片，点我听小雪欢呼声"
-                            else -> "完成闯关即可解锁第一块碎片"
+                            isUnlockedAny -> "已解锁 $unlockedPieces/${card.pieceCount} 块，点我听小雪欢呼"
+                            else -> "闯关赢碎片，揭开神秘惊喜！"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 Surface(
                     shape = CircleShape,
-                    color = if (isUnlockedAny) BerryPlumContainer else MaterialTheme.colorScheme.surfaceVariant
+                    color = if (isUnlockedAny) adaptiveCardTint(BerryPlumContainer, BerryPlum, 0.24f) else MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Icon(
                         imageVector = if (isUnlockedAny) Icons.AutoMirrored.Rounded.VolumeUp else Icons.Rounded.Lock,

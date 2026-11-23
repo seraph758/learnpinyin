@@ -55,7 +55,11 @@ import com.example.data.PinyinBlender
 import com.example.model.BlendResult
 import com.example.model.PinyinTone
 import com.example.ui.BlendingState
+import com.example.ui.components.AutoFitSingleLineText
+import com.example.ui.components.adaptiveCardTint
+import com.example.ui.components.isDarkPalette
 import com.example.ui.theme.FredokaFontFamily
+import com.example.ui.theme.HoneyGold
 import com.example.ui.theme.HoneyGoldContainer
 import com.example.ui.theme.PrimaryCoral
 import com.example.ui.theme.PrimaryPeachContainer
@@ -263,16 +267,22 @@ private fun BlendingHeader(onRandomize: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 10.dp)
+        ) {
+            AutoFitSingleLineText(
                 text = "🐱 小雪拼读小火车",
                 style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.fillMaxWidth()
             )
-            Text(
+            AutoFitSingleLineText(
                 text = "🚂 声母 + 韵母 + 声调，拼出汉字好朋友",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth()
             )
         }
         OutlinedButton(
@@ -290,7 +300,7 @@ private fun BlendingHeader(onRandomize: () -> Unit) {
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(6.dp))
-            Text("随机4音")
+            AutoFitSingleLineText("随机4音")
         }
     }
 }
@@ -308,7 +318,7 @@ private fun RandomBlendBatchTray(
             .fillMaxWidth()
             .testTag("blend_random_batch_tray"),
         shape = RoundedCornerShape(24.dp),
-        color = TertiarySkyContainer.copy(alpha = 0.55f),
+        color = adaptiveCardTint(TertiarySkyContainer.copy(alpha = 0.55f), TertiarySky, 0.18f),
         border = BorderStroke(1.5.dp, TertiarySky.copy(alpha = 0.45f))
     ) {
         Column(
@@ -320,10 +330,13 @@ private fun RandomBlendBatchTray(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                AutoFitSingleLineText(
                     text = "🚂 随机车厢（${batch.size}个读音）",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
                 )
                 Button(
                     onClick = onSpeakBatch,
@@ -340,7 +353,7 @@ private fun RandomBlendBatchTray(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("连读一遍", style = MaterialTheme.typography.labelMedium)
+                    AutoFitSingleLineText("连读一遍", style = MaterialTheme.typography.labelMedium)
                 }
             }
             FlowRow(
@@ -356,7 +369,7 @@ private fun RandomBlendBatchTray(
                             .clickable { onSelectItem(item) }
                             .testTag("blend_batch_chip_$index"),
                         shape = RoundedCornerShape(18.dp),
-                        color = if (isSelected) PrimaryCoral else Color.White,
+                        color = if (isSelected) PrimaryCoral else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
                             1.5.dp,
                             if (isSelected) PrimaryCoral else TertiarySky.copy(alpha = 0.55f)
@@ -455,20 +468,23 @@ private fun BlendResultCard(
 
             if (res.isValid) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(text = res.emoji, fontSize = 44.sp)
-                    Column {
-                        Text(
+                    Column(modifier = Modifier.weight(1f)) {
+                        AutoFitSingleLineText(
                             text = "${res.sampleChar} · ${res.sampleWord}",
                             style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        Text(
+                        AutoFitSingleLineText(
                             text = res.hintMessage,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -489,18 +505,18 @@ private fun BlendResultCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("读出拼读：${res.syllableWithTone} (${res.sampleWord})")
+                    AutoFitSingleLineText("读出拼读：${res.syllableWithTone} (${res.sampleWord})")
                 }
             } else {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = HoneyGoldContainer,
+                    color = adaptiveCardTint(HoneyGoldContainer, HoneyGold, 0.20f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = "${res.emoji} ${res.hintMessage}",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = Color(0xFF78350F),
+                        color = if (isDarkPalette()) HoneyGold else Color(0xFF78350F),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(14.dp)
                     )
@@ -549,10 +565,11 @@ private fun ToneSelectorSection(
                             fontWeight = FontWeight.Bold,
                             color = if (selected) Color.White else TertiarySky
                         )
-                        Text(
+                        AutoFitSingleLineText(
                             text = tone.shortTitle,
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -605,7 +622,7 @@ private fun FinalTile(
         shape = RoundedCornerShape(16.dp),
         color = when {
             isSelected -> SecondaryMint
-            isValidPair -> SecondaryMintContainer.copy(alpha = 0.7f)
+            isValidPair -> adaptiveCardTint(SecondaryMintContainer.copy(alpha = 0.7f), SecondaryMint, 0.22f)
             else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
         },
         border = BorderStroke(
@@ -643,7 +660,7 @@ private fun TrainCarPill(
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(bg)
+            .background(adaptiveCardTint(bg, color, 0.22f))
             .padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

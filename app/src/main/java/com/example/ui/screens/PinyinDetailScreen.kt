@@ -52,15 +52,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import com.example.model.PinyinItem
 import com.example.model.PinyinTone
 import com.example.ui.PinyinUiState
+import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.FourLineGridPinyinDisplay
 import com.example.ui.components.SoundButton
 import com.example.ui.components.ToneContourCanvas
 import com.example.ui.components.TracingPadCanvas
+import com.example.ui.components.adaptiveCardTint
 import com.example.ui.components.categoryAccentColor
 import com.example.ui.components.categoryContainerColor
+import com.example.ui.components.isDarkPalette
 import com.example.ui.theme.FredokaFontFamily
 import com.example.ui.theme.SecondaryMint
 
@@ -133,7 +137,11 @@ fun PinyinDetailScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(prevItem?.let { "上一个 ${it.symbol}" } ?: "第一个啦")
+                    AutoFitSingleLineText(
+                        text = prevItem?.let { "上一个 ${it.symbol}" } ?: "第一个啦",
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
                 Button(
@@ -147,7 +155,11 @@ fun PinyinDetailScreen(
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = accent)
                 ) {
-                    Text(nextItem?.let { "下一个 ${it.symbol}" } ?: "全部学完啦")
+                    AutoFitSingleLineText(
+                        text = nextItem?.let { "下一个 ${it.symbol}" } ?: "全部学完啦",
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
                     Spacer(Modifier.width(6.dp))
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
@@ -178,6 +190,9 @@ fun PinyinDetailHeader(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -201,16 +216,18 @@ fun PinyinDetailHeader(
                     }
                 }
             }
-            Column {
-                Text(
+            Column(modifier = Modifier.weight(1f)) {
+                AutoFitSingleLineText(
                     text = "${item.category.badge} · ${item.subGroup}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = accent
+                    color = accent,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Text(
+                AutoFitSingleLineText(
                     text = "${item.emoji} ${item.sampleWord}",
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -383,10 +400,11 @@ private fun MnemonicGuideSection(
     accent: Color,
     softBg: Color
 ) {
+    val dark = isDarkPalette()
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        color = softBg
+        color = adaptiveCardTint(softBg, accent, 0.22f)
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -397,22 +415,23 @@ private fun MnemonicGuideSection(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(text = item.emoji, fontSize = 30.sp)
-                Column {
-                    Text(
+                Column(modifier = Modifier.weight(1f)) {
+                    AutoFitSingleLineText(
                         text = "🐱 趣味记忆口诀",
                         style = MaterialTheme.typography.labelMedium,
-                        color = accent
+                        color = accent,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Text(
                         text = item.mnemonic,
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color(0xFF2B2420)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color.White.copy(alpha = 0.85f)
+                color = if (dark) MaterialTheme.colorScheme.surface else Color.White.copy(alpha = 0.85f)
             ) {
                 Row(
                     modifier = Modifier
@@ -430,7 +449,7 @@ private fun MnemonicGuideSection(
                     Text(
                         text = "发音口型：${item.pronunciationTip}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF3E352F)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -458,10 +477,11 @@ private fun FourToneMagicCard(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
+            AutoFitSingleLineText(
                 text = "✨ 四声调魔法屋",
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth()
             )
 
             Row(
@@ -492,10 +512,11 @@ private fun FourToneMagicCard(
                                 color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1
                             )
-                            Text(
+                            AutoFitSingleLineText(
                                 text = toneEx.tone.shortTitle,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (isSel) Color.White.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isSel) Color.White.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -513,7 +534,7 @@ private fun FourToneMagicCard(
                     .clip(RoundedCornerShape(16.dp))
                     .clickable(onClick = onSpeakActive),
                 shape = RoundedCornerShape(16.dp),
-                color = softBg.copy(alpha = 0.7f)
+                color = adaptiveCardTint(softBg.copy(alpha = 0.7f), accent, 0.20f)
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -521,20 +542,25 @@ private fun FourToneMagicCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(text = activeToneExample.emoji, fontSize = 28.sp)
-                        Column {
-                            Text(
+                        Column(modifier = Modifier.weight(1f)) {
+                            AutoFitSingleLineText(
                                 text = "${activeToneExample.syllableWithTone} · ${activeToneExample.sampleWord}",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Color(0xFF2B2420)
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.fillMaxWidth()
                             )
-                            Text(
+                            AutoFitSingleLineText(
                                 text = "${selectedTone.title}：${selectedTone.pitchRule}",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color(0xFF5D524C)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }

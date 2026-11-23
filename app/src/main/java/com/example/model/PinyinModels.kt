@@ -80,32 +80,32 @@ enum class QuizMode(
 ) {
     LISTEN_PICK(
         title = "听音找拼音",
-        subtitle = "听一听声音，找出对应的拼音卡片",
+        subtitle = "听一听声音，找出对应拼音卡片",
         badge = "听力挑战"
     ),
     TONE_HILLS(
         title = "声调小山坡",
-        subtitle = "辨别一二三四声，选对小山坡路线",
+        subtitle = "辨别四声调，选对小山坡路线",
         badge = "声调辨别"
     ),
     WORD_MATCH(
         title = "看图选拼音",
-        subtitle = "看可爱的词语和图画，找到正确音节",
+        subtitle = "看可爱词语图画，选出正确音节",
         badge = "认读进阶"
     ),
     MNEMONIC_GUESS(
         title = "口诀猜猜看",
-        subtitle = "读趣味儿歌口诀，分辨形近拼音小伙伴",
+        subtitle = "读趣味口诀，分辨形近拼音",
         badge = "口诀记忆"
     ),
     BLEND_MATCH(
         title = "拼读搭积木",
-        subtitle = "根据汉字和图画，补全缺少的声母或韵母",
+        subtitle = "看图补全缺少的声母或韵母",
         badge = "拼读组合"
     ),
     ODD_ONE_OUT(
         title = "火眼金睛找不同",
-        subtitle = "找出不属于同一座拼音小岛的小伙伴",
+        subtitle = "找出不属于同一家族的拼音",
         badge = "分类达人"
     )
 }

@@ -58,6 +58,8 @@ import com.example.model.PinyinItem
 import com.example.model.PinyinTone
 import com.example.ui.ExploreFilter
 import com.example.ui.PinyinUiState
+import com.example.ui.components.AutoFitSingleLineText
+import com.example.ui.components.adaptiveCardTint
 import com.example.ui.components.bouncyPressScale
 import com.example.ui.components.categoryAccentColor
 import com.example.ui.components.categoryContainerColor
@@ -175,17 +177,23 @@ private fun ExploreHeaderAndFilters(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 10.dp)
+        ) {
+            AutoFitSingleLineText(
                 text = "🐾 拼音字母卡册",
                 style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.fillMaxWidth()
             )
-            Text(
+            AutoFitSingleLineText(
                 text = if (uiState.quickListenMode) "点读模式：点卡片直接听发音"
                 else "学习模式：点卡片查看描红与声调",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
@@ -225,7 +233,7 @@ private fun ExploreHeaderAndFilters(
                 shape = CircleShape,
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = Color.White
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 modifier = Modifier.testTag("filter_chip_${filter.name.lowercase()}")
             )
@@ -306,7 +314,7 @@ private fun PinyinGridCard(
     onClick: () -> Unit
 ) {
     val accent = categoryAccentColor(item.category)
-    val softBg = categoryContainerColor(item.category)
+    val softBg = adaptiveCardTint(categoryContainerColor(item.category), accent, 0.22f)
     val interactionSource = remember { MutableInteractionSource() }
 
     Surface(
@@ -322,7 +330,7 @@ private fun PinyinGridCard(
             )
             .testTag("pinyin_card_${item.id}"),
         shape = RoundedCornerShape(26.dp),
-        color = if (isSelected) softBg.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surface,
+        color = if (isSelected) softBg else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = when {
                 isSelected -> 2.5.dp
@@ -354,7 +362,10 @@ private fun PinyinGridCard(
                 modifier = Modifier.align(Alignment.TopStart)
             )
             Column(
-                modifier = Modifier.align(Alignment.Center).padding(top = 8.dp),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
@@ -374,11 +385,12 @@ private fun PinyinGridCard(
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(
+                AutoFitSingleLineText(
                     text = item.sampleWord,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
