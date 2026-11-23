@@ -39,9 +39,18 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.font.FontWeight
 import com.example.BuildConfig
 import com.example.audio.TtsEngineState
 import com.example.data.local.UserPreferences
+import com.example.ui.components.AutoFitSingleLineText
+import com.example.ui.components.adaptiveCardTint
+import com.example.ui.components.isDarkPalette
+import com.example.ui.theme.BerryPlum
+import com.example.ui.theme.BerryPlumContainer
 import com.example.ui.theme.ErrorRose
 import com.example.ui.theme.HoneyGold
 import com.example.ui.theme.HoneyGoldContainer
@@ -173,6 +182,11 @@ fun ParentGuideSheet(
             ) {
                 Text("重置所有学习与星星进度")
             }
+
+            // About & Special Dedication Card
+            AboutDedicationCard(
+                versionName = BuildConfig.VERSION_NAME
+            )
 
             // Discreet hidden entry for parent custom gallery (long-press or tap 5 times)
             Text(
@@ -351,6 +365,71 @@ private fun TtsDiagnosticCard(
                     Text("重测")
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AboutDedicationCard(
+    versionName: String
+) {
+    val dark = isDarkPalette()
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("about_dedication_card"),
+        shape = RoundedCornerShape(22.dp),
+        color = adaptiveCardTint(BerryPlumContainer, BerryPlum, 0.20f),
+        border = BorderStroke(1.4.dp, BerryPlum.copy(alpha = 0.38f))
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = HoneyGold
+                    )
+                    AutoFitSingleLineText(
+                        text = "关于版本 · 致孙嘉阳小朋友",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (dark) Color(0xFFE5DBFF) else BerryPlum,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = adaptiveCardTint(HoneyGoldContainer, HoneyGold, 0.24f),
+                    border = BorderStroke(1.dp, HoneyGold.copy(alpha = 0.65f))
+                ) {
+                    Text(
+                        text = "v$versionName",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (dark) HoneyGold else Color(0xFF78350F),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            Text(
+                text = "「小雪学拼音」是专为孙嘉阳小朋友量身打造的学习小乐园。愿可爱的小雪能一直陪着嘉阳一起成长、一起学习，从认识每一个声母、韵母与四声调开始，在快乐拼读中打牢语文基础；在今后的每一段成长旅程里，勤学善思、力争上游，天天向上，闪闪发光！",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }

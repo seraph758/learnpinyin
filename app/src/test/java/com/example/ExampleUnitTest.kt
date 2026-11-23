@@ -4,6 +4,7 @@ import com.example.data.PinyinBlender
 import com.example.data.PinyinCurriculum
 import com.example.model.CatRewardsCatalog
 import com.example.model.CustomRewardMeta
+import com.example.model.PinyinAchievementsCatalog
 import com.example.model.PinyinCategory
 import com.example.model.PinyinTone
 import org.junit.Assert.assertEquals
@@ -77,5 +78,25 @@ class ExampleUnitTest {
         assertEquals(2, outcome.actualAddedPieces)
         assertEquals(2, outcome.updatedMap["custom_1"])
         assertEquals(2, outcome.updatedMap["fish_cookie"])
+    }
+
+    @Test
+    fun achievementsUnlockProgressivelyByCompletedQuizzes() {
+        assertEquals(6, PinyinAchievementsCatalog.badges.size)
+        assertEquals(0, PinyinAchievementsCatalog.unlockedBadges(0).size)
+        assertEquals(null, PinyinAchievementsCatalog.currentHighestBadge(0))
+        assertEquals("badge_sprout_1", PinyinAchievementsCatalog.nextLockedBadge(0)?.id)
+
+        val unlockedAtOne = PinyinAchievementsCatalog.newlyUnlockedBetween(0, 1)
+        assertEquals(listOf("badge_sprout_1"), unlockedAtOne.map { it.id })
+        assertEquals("拼音启蒙小星", PinyinAchievementsCatalog.currentHighestBadge(1)?.title)
+
+        val unlockedAtTen = PinyinAchievementsCatalog.newlyUnlockedBetween(9, 10)
+        assertEquals(listOf("badge_master_10"), unlockedAtTen.map { it.id })
+        assertEquals("拼音小达人", PinyinAchievementsCatalog.currentHighestBadge(10)?.title)
+
+        assertEquals(6, PinyinAchievementsCatalog.unlockedBadges(35).size)
+        assertEquals(null, PinyinAchievementsCatalog.nextLockedBadge(35))
+        assertEquals(1f, PinyinAchievementsCatalog.progressFractionToNext(35))
     }
 }

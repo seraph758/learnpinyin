@@ -18,6 +18,7 @@ import com.example.model.BlendResult
 import com.example.model.CatRewardCard
 import com.example.model.CatRewardsCatalog
 import com.example.model.CustomRewardMeta
+import com.example.model.PinyinAchievementsCatalog
 import com.example.model.PinyinCategory
 import com.example.model.PinyinItem
 import com.example.model.PinyinTone
@@ -61,7 +62,8 @@ sealed interface QuizScreenState {
         val rewardCardId: String = "",
         val newlyUnlockedPieces: Int = 0,
         val unlockedInCard: Int = 0,
-        val cardTotalPieces: Int = CatRewardsCatalog.PIECES_PER_CARD
+        val cardTotalPieces: Int = CatRewardsCatalog.PIECES_PER_CARD,
+        val newlyUnlockedBadgeIds: List<String> = emptyList()
     ) : QuizScreenState
 }
 
@@ -440,6 +442,10 @@ class PinyinViewModel(
             val targetCard = cards.firstOrNull { it.id == outcome.targetCardId } ?: cards.first()
             val unlockedInTarget = (outcome.updatedMap[targetCard.id] ?: 0).coerceIn(0, targetCard.pieceCount)
             val totalAfter = CatRewardsCatalog.totalUnlockedPieces(cards, outcome.updatedMap)
+            val beforeQuizzes = snapshot.stats.quizzesCompleted
+            val newlyUnlockedBadgeIds = PinyinAchievementsCatalog
+                .newlyUnlockedBetween(beforeQuizzes, beforeQuizzes + 1)
+                .map { it.id }
 
             quizState.value = QuizScreenState.Completed(
                 mode = active.mode,
@@ -450,7 +456,8 @@ class PinyinViewModel(
                 rewardCardId = targetCard.id,
                 newlyUnlockedPieces = outcome.actualAddedPieces,
                 unlockedInCard = unlockedInTarget,
-                cardTotalPieces = targetCard.pieceCount
+                cardTotalPieces = targetCard.pieceCount,
+                newlyUnlockedBadgeIds = newlyUnlockedBadgeIds
             )
             audioEngine.playHappyCatCelebration(playVoice = true)
             viewModelScope.launch {
@@ -525,6 +532,14 @@ class PinyinViewModel(
 
     fun playCatCelebrationSound() {
         audioEngine.playHappyCatCelebration(playVoice = true)
+    }
+
+    fun speakAchievementCheer(phrase: String) {
+        audioEngine.speakMandarin(
+            text = phrase,
+            slowSpeech = uiState.value.preferences.slowSpeech,
+            playChime = false
+        )
     }
 
     fun exitQuizToModes() {

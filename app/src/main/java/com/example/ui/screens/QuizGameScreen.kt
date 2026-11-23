@@ -71,16 +71,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.model.CatRewardCard
+import com.example.model.PinyinAchievementsCatalog
 import com.example.model.QuizMode
 import com.example.ui.QuizScreenState
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.CatPuzzleThumbnail
 import com.example.ui.components.CatRewardAlbumDialog
+import com.example.ui.components.NewlyUnlockedBadgesCard
+import com.example.ui.components.PinyinAchievementWallDialog
+import com.example.ui.components.QuizAchievementBannerCard
 import com.example.ui.components.SoundButton
 import com.example.ui.components.StarBadgePill
 import com.example.ui.components.adaptiveCardTint
 import com.example.ui.components.bouncyPressScale
 import com.example.ui.components.isDarkPalette
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.BerryPlumContainer
 import com.example.ui.theme.ErrorRose
@@ -110,15 +115,18 @@ fun QuizGameScreen(
     onExitToModes: () -> Unit,
     onPlayCatMeow: (String) -> Unit,
     onPlayCelebration: () -> Unit,
+    onSpeakBadgeCheer: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showCatAlbum by remember { mutableStateOf(false) }
+    var showAchievementWall by remember { mutableStateOf(false) }
 
     when (quizState) {
         is QuizScreenState.ModeSelection -> {
             QuizModeSelectionView(
                 stats = stats,
                 onStartQuiz = onStartQuiz,
+                onOpenAchievements = { showAchievementWall = true },
                 modifier = modifier
             )
         }
@@ -135,9 +143,12 @@ fun QuizGameScreen(
         is QuizScreenState.Completed -> {
             CompletedQuizView(
                 state = quizState,
+                completedQuizzes = stats.quizzesCompleted,
                 rewardCards = rewardCards,
                 onPlayCelebration = onPlayCelebration,
                 onOpenCatAlbum = { showCatAlbum = true },
+                onOpenAchievements = { showAchievementWall = true },
+                onSpeakBadgeCheer = onSpeakBadgeCheer,
                 onPlayAgain = { onStartQuiz(quizState.mode) },
                 onBackToModes = onExitToModes,
                 modifier = modifier
@@ -153,6 +164,14 @@ fun QuizGameScreen(
             onDismiss = { showCatAlbum = false }
         )
     }
+
+    if (showAchievementWall) {
+        PinyinAchievementWallDialog(
+            completedQuizzes = stats.quizzesCompleted,
+            onSpeakCheer = onSpeakBadgeCheer,
+            onDismiss = { showAchievementWall = false }
+        )
+    }
 }
 
 private data class QuizModeStyle(
@@ -166,6 +185,7 @@ private data class QuizModeStyle(
 private fun QuizModeSelectionView(
     stats: LearningStatsEntity,
     onStartQuiz: (QuizMode) -> Unit,
+    onOpenAchievements: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val modeCards = listOf(
@@ -233,6 +253,13 @@ private fun QuizModeSelectionView(
                         modifier = Modifier.weight(1f)
                     )
                 }
+            }
+
+            item {
+                QuizAchievementBannerCard(
+                    completedQuizzes = stats.quizzesCompleted,
+                    onOpenAchievements = onOpenAchievements
+                )
             }
 
             if (isTablet) {
@@ -681,13 +708,19 @@ private fun QuizOptionsAndFeedback(
 @Composable
 private fun CompletedQuizView(
     state: QuizScreenState.Completed,
+    completedQuizzes: Int,
     rewardCards: List<CatRewardCard>,
     onPlayCelebration: () -> Unit,
     onOpenCatAlbum: () -> Unit,
+    onOpenAchievements: () -> Unit,
+    onSpeakBadgeCheer: (String) -> Unit,
     onPlayAgain: () -> Unit,
     onBackToModes: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val newlyUnlockedBadges = remember(state.newlyUnlockedBadgeIds) {
+        state.newlyUnlockedBadgeIds.mapNotNull { PinyinAchievementsCatalog.findById(it) }
+    }
     val activeCard = rewardCards.firstOrNull { it.id == state.rewardCardId } ?: rewardCards.first()
     val unlockedInCard = state.unlockedInCard.coerceIn(0, activeCard.pieceCount)
     val catInteraction = remember { MutableInteractionSource() }
@@ -861,6 +894,54 @@ private fun CompletedQuizView(
                             Spacer(Modifier.width(6.dp))
                             AutoFitSingleLineText("🎁 打开神秘画册")
                         }
+                    }
+                }
+            }
+
+            if (newlyUnlockedBadges.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                NewlyUnlockedBadgesCard(
+                    badges = newlyUnlockedBadges,
+                    onOpenAchievements = onOpenAchievements,
+                    onSpeakCheer = onSpeakBadgeCheer
+                )
+            } else {
+                val nextBadge = PinyinAchievementsCatalog.nextLockedBadge(completedQuizzes)
+                val unlockedBadgeCount = PinyinAchievementsCatalog.unlockedBadges(completedQuizzes).size
+                val totalBadgeCount = PinyinAchievementsCatalog.badges.size
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = adaptiveCardTint(HoneyGoldContainer, HoneyGold, 0.18f),
+                    border = BorderStroke(1.2.dp, HoneyGold.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable(onClick = onOpenAchievements)
+                        .testTag("quiz_completed_badge_progress")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WorkspacePremium,
+                            contentDescription = "拼音小达人勋章进度",
+                            tint = HoneyGold,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        AutoFitSingleLineText(
+                            text = if (nextBadge != null) {
+                                val remain = (nextBadge.requiredQuizzes - completedQuizzes).coerceAtLeast(1)
+                                "🏅 已获 $unlockedBadgeCount/$totalBadgeCount 枚勋章 · 再闯 $remain 关解锁【${nextBadge.title}】"
+                            } else {
+                                "🏅 全部 $totalBadgeCount 枚拼音小达人勋章已点亮！"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }

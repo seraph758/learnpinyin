@@ -337,7 +337,8 @@ fun PinyinApp(
                                 onNextQuestion = viewModel::nextQuizQuestion,
                                 onExitToModes = viewModel::exitQuizToModes,
                                 onPlayCatMeow = { phrase -> viewModel.playCatMeow(phrase) },
-                                onPlayCelebration = viewModel::playCatCelebrationSound
+                                onPlayCelebration = viewModel::playCatCelebrationSound,
+                                onSpeakBadgeCheer = viewModel::speakAchievementCheer
                             )
                         }
                     }
