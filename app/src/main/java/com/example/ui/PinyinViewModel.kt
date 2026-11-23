@@ -438,22 +438,46 @@ class PinyinViewModel(
     }
 
     fun addCustomReward(context: Context, uri: Uri, title: String, pieceCount: Int) {
+        addCustomRewards(
+            context = context,
+            items = listOf(uri to title),
+            pieceCount = pieceCount
+        )
+    }
+
+    fun addCustomRewards(
+        context: Context,
+        items: List<Pair<Uri, String>>,
+        pieceCount: Int,
+        onFinished: (savedCount: Int) -> Unit = {}
+    ) {
+        if (items.isEmpty()) {
+            onFinished(0)
+            return
+        }
         viewModelScope.launch {
-            val savedPath = CustomRewardStorage.copyImageToInternalStorage(context, uri) ?: return@launch
             val cleanPieces = if (pieceCount in CatRewardsCatalog.allowedCustomPieceCounts) {
                 pieceCount
             } else {
                 CatRewardsCatalog.PIECES_PER_CARD
             }
-            val meta = CustomRewardMeta(
-                id = "custom_${UUID.randomUUID()}",
-                title = title.ifBlank { "专属奖励画片" },
-                caption = "爸爸妈妈为你准备的惊喜画片！",
-                filePath = savedPath,
-                pieceCount = cleanPieces,
-                createdAt = System.currentTimeMillis()
-            )
-            repository.addCustomReward(meta)
+            val now = System.currentTimeMillis()
+            val metas = items.mapIndexedNotNull { index, (uri, title) ->
+                val savedPath = CustomRewardStorage.copyImageToInternalStorage(context, uri)
+                    ?: return@mapIndexedNotNull null
+                CustomRewardMeta(
+                    id = "custom_${UUID.randomUUID()}",
+                    title = title.ifBlank { "专属奖励画片" },
+                    caption = "爸爸妈妈为你准备的惊喜画片！",
+                    filePath = savedPath,
+                    pieceCount = cleanPieces,
+                    createdAt = now + index
+                )
+            }
+            if (metas.isNotEmpty()) {
+                repository.addCustomRewards(metas)
+            }
+            onFinished(metas.size)
         }
     }
 

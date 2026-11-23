@@ -67,20 +67,27 @@ class UserPreferencesRepository(private val context: Context) {
     }
 
     suspend fun addCustomReward(meta: CustomRewardMeta) {
+        addCustomRewards(listOf(meta))
+    }
+
+    suspend fun addCustomRewards(metas: List<CustomRewardMeta>) {
+        if (metas.isEmpty()) return
         context.dataStore.edit { prefs ->
             val current = parseCustomRewards(prefs[Keys.CUSTOM_REWARDS_JSON]).toMutableList()
-            // Newest custom reward goes first so children unlock it next
-            current.add(0, meta)
+            // Newest custom rewards go first so children unlock them next
+            current.addAll(0, metas)
             prefs[Keys.CUSTOM_REWARDS_JSON] = serializeCustomRewards(current)
 
-            // Ensure existing built-in legacy progress is preserved in map before adding new card
+            // Ensure existing built-in legacy progress is preserved in map before adding new cards
             val rawMap = parseProgressMap(prefs[Keys.REWARD_PROGRESS_JSON]).toMutableMap()
             if (rawMap.isEmpty()) {
                 val legacy = (prefs[Keys.CAT_PUZZLE_PIECES] ?: 0).coerceAtLeast(0)
                 val migrated = CatRewardsCatalog.normalizeProgressMap(CatRewardsCatalog.builtInCards, emptyMap(), legacy)
                 rawMap.putAll(migrated)
             }
-            rawMap[meta.id] = 0
+            for (meta in metas) {
+                rawMap[meta.id] = 0
+            }
             prefs[Keys.REWARD_PROGRESS_JSON] = serializeProgressMap(rawMap)
         }
     }

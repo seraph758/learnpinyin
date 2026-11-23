@@ -376,8 +376,8 @@ fun PinyinApp(
         CustomGalleryManagerDialog(
             customCards = uiState.allRewardCards.filter { it.isCustom },
             progressMap = uiState.rewardProgressMap,
-            onAddCustomReward = { uri, title, pieceCount ->
-                viewModel.addCustomReward(context, uri, title, pieceCount)
+            onAddCustomRewards = { items, pieceCount, onFinished ->
+                viewModel.addCustomRewards(context, items, pieceCount, onFinished)
             },
             onDeleteCustomReward = viewModel::deleteCustomReward,
             onDismiss = { showCustomGalleryManager = false }

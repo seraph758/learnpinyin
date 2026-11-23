@@ -86,6 +86,8 @@ class PinyinRepository(
 
     suspend fun addCustomReward(meta: CustomRewardMeta) = preferencesRepository.addCustomReward(meta)
 
+    suspend fun addCustomRewards(metas: List<CustomRewardMeta>) = preferencesRepository.addCustomRewards(metas)
+
     suspend fun deleteCustomReward(id: String) {
         val removed = preferencesRepository.removeCustomReward(id)
         if (removed != null) {
