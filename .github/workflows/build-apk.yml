@@ -2,8 +2,6 @@ name: Build XiaoXuePinyin APK
 
 on:
   push:
-    branches:
-      - '**'
   workflow_dispatch:
 
 jobs:
@@ -21,23 +19,53 @@ jobs:
           java-version: '21'
 
       - name: Set up Android SDK & Accept Licenses
-        uses: android-actions/setup-android@v3
+        shell: bash
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.3.1'
+          SDKMANAGER=""
+          for candidate in \
+            "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK_DIR/cmdline-tools/bin/sdkmanager" \
+            "$SDK_DIR/tools/bin/sdkmanager"
+          do
+            if [ -x "$candidate" ]; then
+              SDKMANAGER="$candidate"
+              break
+            fi
+          done
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_DIR"
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+
+      - name: Install Gradle 9.3.1
+        shell: bash
+        run: |
+          GRADLE_DIR="$RUNNER_TEMP/gradle"
+          mkdir -p "$GRADLE_DIR"
+          curl -fsSL -o "$GRADLE_DIR/gradle.zip" "https://services.gradle.org/distributions/gradle-9.3.1-bin.zip"
+          unzip -q "$GRADLE_DIR/gradle.zip" -d "$GRADLE_DIR"
+          echo "$GRADLE_DIR/gradle-9.3.1/bin" >> "$GITHUB_PATH"
 
       - name: Restore project debug keystore
+        shell: bash
         run: |
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
           fi
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --no-daemon
+        shell: bash
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Prepare APK for download
+        shell: bash
         run: |
           mkdir -p release-apk
           cp app/build/outputs/apk/debug/app-debug.apk release-apk/XiaoXuePinyin-debug.apk
