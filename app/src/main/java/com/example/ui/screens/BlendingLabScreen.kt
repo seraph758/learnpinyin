@@ -1,0 +1,663 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.PinyinBlender
+import com.example.model.BlendResult
+import com.example.model.PinyinTone
+import com.example.ui.BlendingState
+import com.example.ui.theme.FredokaFontFamily
+import com.example.ui.theme.HoneyGoldContainer
+import com.example.ui.theme.PrimaryCoral
+import com.example.ui.theme.PrimaryPeachContainer
+import com.example.ui.theme.SecondaryMint
+import com.example.ui.theme.SecondaryMintContainer
+import com.example.ui.theme.TertiarySky
+import com.example.ui.theme.TertiarySkyContainer
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BlendingLabScreen(
+    state: BlendingState,
+    onSelectInitial: (String) -> Unit,
+    onSelectFinal: (String) -> Unit,
+    onSelectTone: (PinyinTone) -> Unit,
+    onSpeakResult: () -> Unit,
+    onRandomize: () -> Unit,
+    onSelectBatchItem: (BlendResult) -> Unit,
+    onSpeakBatch: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isTablet = maxWidth >= 740.dp
+
+        if (isTablet) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                BlendingHeader(onRandomize = onRandomize)
+
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    // Left Pane: Train Illustration + Formula Card + Random Batch + Tone Selector
+                    Column(
+                        modifier = Modifier
+                            .weight(0.45f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        TrainArtworkCard()
+                        BlendResultCard(state = state, onSpeakResult = onSpeakResult)
+                        if (state.randomBatch.isNotEmpty()) {
+                            RandomBlendBatchTray(
+                                batch = state.randomBatch,
+                                activeSyllable = state.result.syllableWithTone,
+                                onSelectItem = onSelectBatchItem,
+                                onSpeakBatch = onSpeakBatch
+                            )
+                        }
+                        ToneSelectorSection(
+                            selectedTone = state.selectedTone,
+                            onSelectTone = onSelectTone
+                        )
+                    }
+
+                    // Right Pane: Full Wrap-Grid Boards for Initials & Finals
+                    Column(
+                        modifier = Modifier
+                            .weight(0.55f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "2. 选择声母车厢",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    PinyinBlender.blendableInitials.forEach { init ->
+                                        InitialTile(
+                                            init = init,
+                                            isSelected = state.selectedInitial == init,
+                                            onClick = { onSelectInitial(init) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "3. 选择韵母车厢（高亮为可拼组合）",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    PinyinBlender.blendableFinals.forEach { fin ->
+                                        val isValidPair = PinyinBlender.checkValidity(state.selectedInitial, fin).first
+                                        FinalTile(
+                                            fin = fin,
+                                            isSelected = state.selectedFinal == fin,
+                                            isValidPair = isValidPair,
+                                            onClick = { onSelectFinal(fin) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                item { BlendingHeader(onRandomize = onRandomize) }
+                item { TrainArtworkCard() }
+                item { BlendResultCard(state = state, onSpeakResult = onSpeakResult) }
+                if (state.randomBatch.isNotEmpty()) {
+                    item {
+                        RandomBlendBatchTray(
+                            batch = state.randomBatch,
+                            activeSyllable = state.result.syllableWithTone,
+                            onSelectItem = onSelectBatchItem,
+                            onSpeakBatch = onSpeakBatch
+                        )
+                    }
+                }
+                item {
+                    ToneSelectorSection(
+                        selectedTone = state.selectedTone,
+                        onSelectTone = onSelectTone
+                    )
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "2. 选择声母车厢",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(PinyinBlender.blendableInitials) { init ->
+                                InitialTile(
+                                    init = init,
+                                    isSelected = state.selectedInitial == init,
+                                    onClick = { onSelectInitial(init) }
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "3. 选择韵母车厢（高亮为可拼组合）",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(PinyinBlender.blendableFinals) { fin ->
+                                val isValidPair = PinyinBlender.checkValidity(state.selectedInitial, fin).first
+                                FinalTile(
+                                    fin = fin,
+                                    isSelected = state.selectedFinal == fin,
+                                    isValidPair = isValidPair,
+                                    onClick = { onSelectFinal(fin) }
+                                )
+                            }
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(12.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlendingHeader(onRandomize: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "🐱 小白猫拼读小火车",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = "🚂 声母 + 韵母 + 声调，拼出汉字好朋友",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        OutlinedButton(
+            onClick = onRandomize,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .height(48.dp)
+                .testTag("blend_random_button"),
+            shape = CircleShape,
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Casino,
+                contentDescription = "随机生成多组拼读",
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text("随机4音")
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RandomBlendBatchTray(
+    batch: List<BlendResult>,
+    activeSyllable: String,
+    onSelectItem: (BlendResult) -> Unit,
+    onSpeakBatch: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("blend_random_batch_tray"),
+        shape = RoundedCornerShape(24.dp),
+        color = TertiarySkyContainer.copy(alpha = 0.55f),
+        border = BorderStroke(1.5.dp, TertiarySky.copy(alpha = 0.45f))
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "🚂 随机车厢（${batch.size}个读音）",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Button(
+                    onClick = onSpeakBatch,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("blend_speak_batch_button"),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = TertiarySky),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        contentDescription = "连读随机车厢读音",
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("连读一遍", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                batch.forEachIndexed { index, item ->
+                    val isSelected = item.syllableWithTone == activeSyllable
+                    Surface(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { onSelectItem(item) }
+                            .testTag("blend_batch_chip_$index"),
+                        shape = RoundedCornerShape(18.dp),
+                        color = if (isSelected) PrimaryCoral else Color.White,
+                        border = BorderStroke(
+                            1.5.dp,
+                            if (isSelected) PrimaryCoral else TertiarySky.copy(alpha = 0.55f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(text = item.emoji, fontSize = 18.sp)
+                            Text(
+                                text = "${item.syllableWithTone} · ${item.sampleChar}",
+                                fontFamily = FredokaFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrainArtworkCard() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+        shadowElevation = 2.dp
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.img_blend_train),
+            contentDescription = "小白猫列车长拼读小火车插画",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(142.dp)
+        )
+    }
+}
+
+@Composable
+private fun BlendResultCard(
+    state: BlendingState,
+    onSpeakResult: () -> Unit
+) {
+    val res = state.result
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .clickable(enabled = res.isValid, onClick = onSpeakResult)
+            .testTag("blend_result_card"),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = 2.dp,
+            color = if (res.isValid) SecondaryMint else PrimaryCoral.copy(alpha = 0.5f)
+        ),
+        shadowElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TrainCarPill(
+                    label = "声母",
+                    value = state.selectedInitial,
+                    color = PrimaryCoral,
+                    bg = PrimaryPeachContainer
+                )
+                Text("+", fontFamily = FredokaFontFamily, fontSize = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TrainCarPill(
+                    label = "韵母",
+                    value = state.selectedFinal,
+                    color = SecondaryMint,
+                    bg = SecondaryMintContainer
+                )
+                Text("=", fontFamily = FredokaFontFamily, fontSize = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TrainCarPill(
+                    label = state.selectedTone.shortTitle,
+                    value = if (res.isValid) res.syllableWithTone else "?",
+                    color = TertiarySky,
+                    bg = TertiarySkyContainer
+                )
+            }
+
+            if (res.isValid) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(text = res.emoji, fontSize = 44.sp)
+                    Column {
+                        Text(
+                            text = "${res.sampleChar} · ${res.sampleWord}",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = res.hintMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onSpeakResult,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .testTag("blend_speak_button"),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = SecondaryMint)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        contentDescription = "朗读拼读结果",
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("读出拼读：${res.syllableWithTone} (${res.sampleWord})")
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = HoneyGoldContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "${res.emoji} ${res.hintMessage}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color(0xFF78350F),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToneSelectorSection(
+    selectedTone: PinyinTone,
+    onSelectTone: (PinyinTone) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "1. 选择声调小帽子",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            PinyinTone.entries.forEach { tone ->
+                val selected = selectedTone == tone
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onSelectTone(tone) }
+                        .testTag("blend_tone_${tone.number}"),
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (selected) TertiarySky else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.2.dp, if (selected) TertiarySky else MaterialTheme.colorScheme.outline)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = tone.markExample,
+                            fontFamily = FredokaFontFamily,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) Color.White else TertiarySky
+                        )
+                        Text(
+                            text = tone.shortTitle,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InitialTile(
+    init: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .size(width = 58.dp, height = 54.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .testTag("blend_init_$init"),
+        shape = RoundedCornerShape(16.dp),
+        color = if (isSelected) PrimaryCoral else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.2.dp, if (isSelected) PrimaryCoral else MaterialTheme.colorScheme.outline)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = init,
+                fontFamily = FredokaFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 22.sp,
+                color = if (isSelected) Color.White else PrimaryCoral
+            )
+        }
+    }
+}
+
+@Composable
+private fun FinalTile(
+    fin: String,
+    isSelected: Boolean,
+    isValidPair: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .size(width = 66.dp, height = 54.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .testTag("blend_final_$fin"),
+        shape = RoundedCornerShape(16.dp),
+        color = when {
+            isSelected -> SecondaryMint
+            isValidPair -> SecondaryMintContainer.copy(alpha = 0.7f)
+            else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+        },
+        border = BorderStroke(
+            width = 1.2.dp,
+            color = when {
+                isSelected -> SecondaryMint
+                isValidPair -> SecondaryMint.copy(alpha = 0.45f)
+                else -> MaterialTheme.colorScheme.outline
+            }
+        )
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = fin,
+                fontFamily = FredokaFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp,
+                color = when {
+                    isSelected -> Color.White
+                    isValidPair -> SecondaryMint
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrainCarPill(
+    label: String,
+    value: String,
+    color: Color,
+    bg: Color
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(bg)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = color
+        )
+        Text(
+            text = value,
+            fontFamily = FredokaFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 26.sp,
+            color = color
+        )
+    }
+}

@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">小雪学拼音</string>
+    <string name="nav_home">乐园</string>
+    <string name="nav_cards">字母卡</string>
+    <string name="nav_blend">拼读</string>
+    <string name="nav_quiz">闯关</string>
+    <string name="hero_subtitle">和小伙伴一起听声读调，快乐学拼音</string>
+    <string name="parent_guide_title">伴学设置与小贴士</string>
+    <string name="slow_speech_label">慢速清晰朗读</string>
+    <string name="auto_pronounce_label">点击卡片自动发音</string>
+    <string name="tone_chime_label">播放四声调音高提示</string>
+    <string name="reset_progress_label">重置学习进度</string>
+    <string name="back_content_desc">返回</string>
+    <string name="play_sound_content_desc">播放发音</string>
+    <string name="guide_settings_content_desc">伴学设置与指导</string>
+    <string name="mastered_label">已掌握</string>
+    <string name="mark_mastered_label">标记为已掌握</string>
+    <string name="clear_canvas_label">清除重写</string>
+    <string name="complete_tracing_label">完成描红 +1★</string>
+</resources>

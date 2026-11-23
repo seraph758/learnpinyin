@@ -1,0 +1,6 @@
+{
+  "name": "小雪学拼音",
+  "description": "面向初学者与家长伴学的趣味中文拼音学习应用，提供声母韵母发音、四声调可视化、互动描红与拼读练习。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

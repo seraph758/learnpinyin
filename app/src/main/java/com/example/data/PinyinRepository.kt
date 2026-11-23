@@ -1,0 +1,101 @@
+package com.example.data
+
+import com.example.data.local.CustomRewardStorage
+import com.example.data.local.LearningStatsEntity
+import com.example.data.local.PinyinDao
+import com.example.data.local.PinyinProgressEntity
+import com.example.data.local.UserPreferences
+import com.example.data.local.UserPreferencesRepository
+import com.example.model.CustomRewardMeta
+import com.example.model.PinyinItem
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+class PinyinRepository(
+    private val dao: PinyinDao,
+    private val preferencesRepository: UserPreferencesRepository
+) {
+    val allItems: List<PinyinItem> = PinyinCurriculum.allItems
+
+    val progressMapFlow: Flow<Map<String, PinyinProgressEntity>> =
+        dao.observeAllProgress().map { list -> list.associateBy { it.pinyinId } }
+
+    val statsFlow: Flow<LearningStatsEntity> =
+        dao.observeStats().map { it ?: LearningStatsEntity() }
+
+    val preferencesFlow: Flow<UserPreferences> = preferencesRepository.preferencesFlow
+
+    suspend fun toggleMastered(pinyinId: String) {
+        val current = dao.getProgressById(pinyinId) ?: PinyinProgressEntity(pinyinId = pinyinId)
+        val newMastered = !current.isMastered
+        dao.upsertProgress(
+            current.copy(
+                isMastered = newMastered,
+                lastPracticedAt = System.currentTimeMillis()
+            )
+        )
+        if (newMastered && !current.isMastered) {
+            addStars(2)
+        }
+    }
+
+    suspend fun recordPractice(pinyinId: String) {
+        val current = dao.getProgressById(pinyinId) ?: PinyinProgressEntity(pinyinId = pinyinId)
+        dao.upsertProgress(
+            current.copy(
+                practiceCount = current.practiceCount + 1,
+                lastPracticedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun recordTracingCompleted(pinyinId: String) {
+        val current = dao.getProgressById(pinyinId) ?: PinyinProgressEntity(pinyinId = pinyinId)
+        dao.upsertProgress(
+            current.copy(
+                tracingCount = current.tracingCount + 1,
+                lastPracticedAt = System.currentTimeMillis()
+            )
+        )
+        addStars(1)
+    }
+
+    suspend fun recordQuizFinished(earnedStars: Int, streak: Int) {
+        val stats = dao.getStatsOnce() ?: LearningStatsEntity()
+        dao.upsertStats(
+            stats.copy(
+                totalStars = stats.totalStars + earnedStars,
+                quizzesCompleted = stats.quizzesCompleted + 1,
+                bestStreak = maxOf(stats.bestStreak, streak)
+            )
+        )
+    }
+
+    suspend fun addStars(delta: Int) {
+        if (delta <= 0) return
+        val stats = dao.getStatsOnce() ?: LearningStatsEntity()
+        dao.upsertStats(stats.copy(totalStars = stats.totalStars + delta))
+    }
+
+    suspend fun setSlowSpeech(enabled: Boolean) = preferencesRepository.setSlowSpeech(enabled)
+    suspend fun setAutoPronounce(enabled: Boolean) = preferencesRepository.setAutoPronounce(enabled)
+    suspend fun setToneChimeEnabled(enabled: Boolean) = preferencesRepository.setToneChimeEnabled(enabled)
+    suspend fun addCatPuzzlePieces(delta: Int) = preferencesRepository.addCatPuzzlePieces(delta)
+    suspend fun saveRewardProgressMap(map: Map<String, Int>, totalPieces: Int) =
+        preferencesRepository.saveRewardProgressMap(map, totalPieces)
+
+    suspend fun addCustomReward(meta: CustomRewardMeta) = preferencesRepository.addCustomReward(meta)
+
+    suspend fun deleteCustomReward(id: String) {
+        val removed = preferencesRepository.removeCustomReward(id)
+        if (removed != null) {
+            CustomRewardStorage.deleteImageFile(removed.filePath)
+        }
+    }
+
+    suspend fun resetAllProgress() {
+        dao.clearAllProgress()
+        dao.clearStats()
+        preferencesRepository.resetCatRewards()
+    }
+}

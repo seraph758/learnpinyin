@@ -1,0 +1,928 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.local.LearningStatsEntity
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Collections
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.example.model.CatRewardCard
+import com.example.model.CatRewardsCatalog
+import com.example.model.QuizMode
+import com.example.ui.QuizScreenState
+import com.example.ui.components.CatPuzzleThumbnail
+import com.example.ui.components.CatRewardAlbumDialog
+import com.example.ui.components.RewardCardImage
+import com.example.ui.components.SoundButton
+import com.example.ui.components.StarBadgePill
+import com.example.ui.components.bouncyPressScale
+import com.example.ui.theme.BerryPlum
+import com.example.ui.theme.BerryPlumContainer
+import com.example.ui.theme.ErrorRose
+import com.example.ui.theme.ErrorRoseContainer
+import com.example.ui.theme.FredokaFontFamily
+import com.example.ui.theme.HoneyGold
+import com.example.ui.theme.HoneyGoldContainer
+import com.example.ui.theme.PrimaryCoral
+import com.example.ui.theme.PrimaryPeachContainer
+import com.example.ui.theme.SecondaryMint
+import com.example.ui.theme.SecondaryMintContainer
+import com.example.ui.theme.SuccessGreen
+import com.example.ui.theme.SuccessGreenContainer
+import com.example.ui.theme.TertiarySky
+import com.example.ui.theme.TertiarySkyContainer
+
+@Composable
+fun QuizGameScreen(
+    quizState: QuizScreenState,
+    stats: LearningStatsEntity,
+    rewardCards: List<CatRewardCard>,
+    rewardProgressMap: Map<String, Int>,
+    onStartQuiz: (QuizMode) -> Unit,
+    onReplayAudio: () -> Unit,
+    onSubmitAnswer: (Int) -> Unit,
+    onNextQuestion: () -> Unit,
+    onExitToModes: () -> Unit,
+    onPlayCatMeow: (String) -> Unit,
+    onPlayCelebration: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showCatAlbum by remember { mutableStateOf(false) }
+
+    when (quizState) {
+        is QuizScreenState.ModeSelection -> {
+            QuizModeSelectionView(
+                stats = stats,
+                rewardCards = rewardCards,
+                rewardProgressMap = rewardProgressMap,
+                onStartQuiz = onStartQuiz,
+                onOpenCatAlbum = { showCatAlbum = true },
+                modifier = modifier
+            )
+        }
+        is QuizScreenState.Active -> {
+            ActiveQuizView(
+                state = quizState,
+                onReplayAudio = onReplayAudio,
+                onSubmitAnswer = onSubmitAnswer,
+                onNextQuestion = onNextQuestion,
+                onExit = onExitToModes,
+                modifier = modifier
+            )
+        }
+        is QuizScreenState.Completed -> {
+            CompletedQuizView(
+                state = quizState,
+                rewardCards = rewardCards,
+                onPlayCelebration = onPlayCelebration,
+                onOpenCatAlbum = { showCatAlbum = true },
+                onPlayAgain = { onStartQuiz(quizState.mode) },
+                onBackToModes = onExitToModes,
+                modifier = modifier
+            )
+        }
+    }
+
+    if (showCatAlbum) {
+        CatRewardAlbumDialog(
+            cards = rewardCards,
+            progressMap = rewardProgressMap,
+            onPlayMeow = onPlayCatMeow,
+            onDismiss = { showCatAlbum = false }
+        )
+    }
+}
+
+private data class QuizModeStyle(
+    val mode: QuizMode,
+    val icon: ImageVector,
+    val accent: Color,
+    val container: Color
+)
+
+@Composable
+private fun QuizModeSelectionView(
+    stats: LearningStatsEntity,
+    rewardCards: List<CatRewardCard>,
+    rewardProgressMap: Map<String, Int>,
+    onStartQuiz: (QuizMode) -> Unit,
+    onOpenCatAlbum: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val modeCards = listOf(
+        QuizModeStyle(QuizMode.LISTEN_PICK, Icons.Rounded.RecordVoiceOver, PrimaryCoral, PrimaryPeachContainer),
+        QuizModeStyle(QuizMode.TONE_HILLS, Icons.Rounded.GraphicEq, SecondaryMint, SecondaryMintContainer),
+        QuizModeStyle(QuizMode.WORD_MATCH, Icons.AutoMirrored.Rounded.MenuBook, BerryPlum, BerryPlumContainer),
+        QuizModeStyle(QuizMode.MNEMONIC_GUESS, Icons.Rounded.AutoAwesome, Color(0xFFD97706), HoneyGoldContainer),
+        QuizModeStyle(QuizMode.BLEND_MATCH, Icons.Rounded.Extension, TertiarySky, TertiarySkyContainer),
+        QuizModeStyle(QuizMode.ODD_ONE_OUT, Icons.Rounded.Category, ErrorRose, ErrorRoseContainer)
+    )
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isTablet = maxWidth >= 640.dp
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = if (isTablet) 28.dp else 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "🎮 趣味闯关",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "🐾 每次闯关 10 题，赢星星和猫猫拼图碎片",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    StarBadgePill(stars = stats.totalStars)
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatChipCard(
+                        title = "已完成闯关",
+                        value = "${stats.quizzesCompleted} 次",
+                        bg = TertiarySkyContainer,
+                        accent = TertiarySky,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatChipCard(
+                        title = "最高连胜",
+                        value = "${stats.bestStreak} 连对",
+                        bg = HoneyGoldContainer,
+                        accent = Color(0xFFB45309),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            item {
+                val completedCards = CatRewardsCatalog.completedCardsCount(rewardCards, rewardProgressMap)
+                val unlockedTotal = CatRewardsCatalog.totalUnlockedPieces(rewardCards, rewardProgressMap)
+                val totalPossible = CatRewardsCatalog.totalPossiblePieces(rewardCards)
+                val coverCard = rewardCards.firstOrNull() ?: CatRewardsCatalog.builtInCards.first()
+                val albumInteraction = remember { MutableInteractionSource() }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bouncyPressScale(albumInteraction)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(
+                            interactionSource = albumInteraction,
+                            indication = androidx.compose.material3.ripple(),
+                            onClick = onOpenCatAlbum
+                        )
+                        .testTag("quiz_cat_album_card"),
+                    shape = RoundedCornerShape(24.dp),
+                    color = PrimaryPeachContainer.copy(alpha = 0.78f),
+                    border = BorderStroke(1.8.dp, PrimaryCoral.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        RewardCardImage(
+                            source = coverCard.imageSource,
+                            contentDescription = "小白猫拼图画册",
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(1.5.dp, Color.White, RoundedCornerShape(14.dp))
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "🐱 小白猫拼图画册（$completedCards/${rewardCards.size} 张完成）",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color(0xFF33262A)
+                            )
+                            Text(
+                                text = "已收集 $unlockedTotal/$totalPossible 块碎片，通关即可解锁新图鉴！",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF624D54)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = "打开小白猫拼图画册",
+                            tint = PrimaryCoral
+                        )
+                    }
+                }
+            }
+
+            if (isTablet) {
+                val rows = modeCards.chunked(2)
+                items(rows.size) { idx ->
+                    val pair = rows[idx]
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        pair.forEach { style ->
+                            QuizModeCard(
+                                mode = style.mode,
+                                icon = style.icon,
+                                accent = style.accent,
+                                container = style.container,
+                                onClick = { onStartQuiz(style.mode) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (pair.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            } else {
+                items(modeCards.size) { idx ->
+                    val style = modeCards[idx]
+                    QuizModeCard(
+                        mode = style.mode,
+                        icon = style.icon,
+                        accent = style.accent,
+                        container = style.container,
+                        onClick = { onStartQuiz(style.mode) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatChipCard(
+    title: String,
+    value: String,
+    bg: Color,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        color = bg
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(text = title, style = MaterialTheme.typography.labelMedium, color = accent)
+            Text(text = value, style = MaterialTheme.typography.titleLarge, color = Color(0xFF2B2420))
+        }
+    }
+}
+
+@Composable
+private fun QuizModeCard(
+    mode: QuizMode,
+    icon: ImageVector,
+    accent: Color,
+    container: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
+        modifier = modifier
+            .bouncyPressScale(interactionSource)
+            .clip(RoundedCornerShape(28.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
+            .testTag("quiz_mode_${mode.name.lowercase()}"),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(2.dp, accent.copy(alpha = 0.35f)),
+        shadowElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(container),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = mode.title,
+                    tint = accent,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Surface(shape = CircleShape, color = container) {
+                    Text(
+                        text = mode.badge,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = accent,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = mode.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = mode.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveQuizView(
+    state: QuizScreenState.Active,
+    onReplayAudio: () -> Unit,
+    onSubmitAnswer: (Int) -> Unit,
+    onNextQuestion: () -> Unit,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val question = state.questions[state.currentIndex]
+    val answered = state.selectedOptionIndex != null
+    val isCorrect = state.selectedOptionIndex == question.correctIndex
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isWideTablet = maxWidth >= 760.dp
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = if (isWideTablet) 28.dp else 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Top Progress Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                IconButton(
+                    onClick = onExit,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("quiz_exit_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "退出闯关"
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { (state.currentIndex + 1).toFloat() / state.questions.size },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(10.dp)
+                        .clip(CircleShape),
+                    color = PrimaryCoral,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    strokeCap = StrokeCap.Round
+                )
+                Text(
+                    text = "${state.currentIndex + 1}/${state.questions.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (state.streak >= 2) {
+                    Surface(shape = CircleShape, color = HoneyGoldContainer) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocalFireDepartment,
+                                contentDescription = "连对",
+                                tint = PrimaryCoral,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "${state.streak}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = PrimaryCoral
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isWideTablet) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    QuizPromptCard(
+                        emojiHint = question.emojiHint,
+                        promptText = question.promptText,
+                        onReplayAudio = onReplayAudio,
+                        modifier = Modifier.weight(0.44f)
+                    )
+                    QuizOptionsAndFeedback(
+                        options = question.options,
+                        correctIndex = question.correctIndex,
+                        selectedOptionIndex = state.selectedOptionIndex,
+                        answered = answered,
+                        isCorrect = isCorrect,
+                        explanation = question.explanation,
+                        isLastQuestion = state.currentIndex == state.questions.lastIndex,
+                        onSubmitAnswer = onSubmitAnswer,
+                        onNextQuestion = onNextQuestion,
+                        modifier = Modifier.weight(0.56f)
+                    )
+                }
+            } else {
+                QuizPromptCard(
+                    emojiHint = question.emojiHint,
+                    promptText = question.promptText,
+                    onReplayAudio = onReplayAudio,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                QuizOptionsAndFeedback(
+                    options = question.options,
+                    correctIndex = question.correctIndex,
+                    selectedOptionIndex = state.selectedOptionIndex,
+                    answered = answered,
+                    isCorrect = isCorrect,
+                    explanation = question.explanation,
+                    isLastQuestion = state.currentIndex == state.questions.lastIndex,
+                    onSubmitAnswer = onSubmitAnswer,
+                    onNextQuestion = onNextQuestion,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuizPromptCard(
+    emojiHint: String,
+    promptText: String,
+    onReplayAudio: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(text = emojiHint, fontSize = 52.sp)
+            Text(
+                text = promptText,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            SoundButton(
+                text = "再听一遍",
+                onClick = onReplayAudio,
+                accentColor = TertiarySky,
+                modifier = Modifier.testTag("quiz_replay_audio")
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuizOptionsAndFeedback(
+    options: List<String>,
+    correctIndex: Int,
+    selectedOptionIndex: Int?,
+    answered: Boolean,
+    isCorrect: Boolean,
+    explanation: String,
+    isLastQuestion: Boolean,
+    onSubmitAnswer: (Int) -> Unit,
+    onNextQuestion: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        val rows = options.chunked(2)
+        rows.forEachIndexed { rowIdx, pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                pair.forEachIndexed { colIdx, opt ->
+                    val optIndex = rowIdx * 2 + colIdx
+                    val isSelected = selectedOptionIndex == optIndex
+                    val isRightOpt = optIndex == correctIndex
+
+                    val bg = when {
+                        !answered -> MaterialTheme.colorScheme.surface
+                        isRightOpt -> SuccessGreenContainer
+                        isSelected -> ErrorRoseContainer
+                        else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+                    }
+                    val border = when {
+                        !answered -> MaterialTheme.colorScheme.outline
+                        isRightOpt -> SuccessGreen
+                        isSelected -> ErrorRose
+                        else -> MaterialTheme.colorScheme.outline
+                    }
+                    val textColor = when {
+                        !answered -> MaterialTheme.colorScheme.onSurface
+                        isRightOpt -> SuccessGreen
+                        isSelected -> ErrorRose
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+
+                    val optionInteraction = remember(optIndex) { MutableInteractionSource() }
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(94.dp)
+                            .bouncyPressScale(optionInteraction)
+                            .clip(RoundedCornerShape(26.dp))
+                            .clickable(
+                                enabled = !answered,
+                                interactionSource = optionInteraction,
+                                indication = androidx.compose.material3.ripple()
+                            ) { onSubmitAnswer(optIndex) }
+                            .testTag("quiz_option_$optIndex"),
+                        shape = RoundedCornerShape(26.dp),
+                        color = bg,
+                        border = BorderStroke(2.2.dp, border),
+                        shadowElevation = if (!answered) 1.5.dp else 0.dp
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(8.dp)
+                        ) {
+                            Text(
+                                text = opt,
+                                fontFamily = FredokaFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = if (opt.length > 6) 18.sp else 28.sp,
+                                color = textColor,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = answered) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = if (isCorrect) SuccessGreenContainer else HoneyGoldContainer
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isCorrect) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = null,
+                            tint = if (isCorrect) SuccessGreen else Color(0xFFB45309)
+                        )
+                        Text(
+                            text = if (isCorrect) "答对啦！真棒！" else "差一点点，记住小口诀：",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (isCorrect) SuccessGreen else Color(0xFF78350F)
+                        )
+                    }
+                    Text(
+                        text = explanation,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFF2B2420)
+                    )
+                    Button(
+                        onClick = onNextQuestion,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .height(48.dp)
+                            .testTag("quiz_next_button"),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isCorrect) SuccessGreen else PrimaryCoral
+                        )
+                    ) {
+                        Text(if (isLastQuestion) "查看闯关成绩" else "下一题")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompletedQuizView(
+    state: QuizScreenState.Completed,
+    rewardCards: List<CatRewardCard>,
+    onPlayCelebration: () -> Unit,
+    onOpenCatAlbum: () -> Unit,
+    onPlayAgain: () -> Unit,
+    onBackToModes: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val activeCard = rewardCards.firstOrNull { it.id == state.rewardCardId } ?: rewardCards.first()
+    val unlockedInCard = state.unlockedInCard.coerceIn(0, activeCard.pieceCount)
+    val catInteraction = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 540.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .bouncyPressScale(catInteraction)
+                    .clip(CircleShape)
+                    .clickable(
+                        interactionSource = catInteraction,
+                        indication = androidx.compose.material3.ripple(),
+                        onClick = onPlayCelebration
+                    )
+                    .testTag("quiz_cheer_cat_button"),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_mascot_cheer),
+                    contentDescription = "点击听小白猫欢呼庆祝声",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(160.dp)
+                        .clip(CircleShape)
+                        .border(3.5.dp, HoneyGold.copy(alpha = 0.75f), CircleShape)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = CircleShape,
+                color = PrimaryPeachContainer,
+                border = BorderStroke(1.dp, PrimaryCoral.copy(alpha = 0.4f)),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onPlayCelebration)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        contentDescription = null,
+                        tint = PrimaryCoral,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "点小白猫再听一次欢呼喵喵声",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = PrimaryCoral
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = if (state.score >= 8) "🐱 喵呜！拼音小达人！" else "🐱 喵~ 表现很棒，继续加油！",
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "本次答对 ${state.score} / ${state.totalQuestions} 题 · 最高连对 ${state.maxStreak} 题",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(14.dp))
+            Surface(
+                shape = CircleShape,
+                color = HoneyGoldContainer,
+                border = BorderStroke(1.5.dp, HoneyGold)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Rounded.Star, contentDescription = null, tint = HoneyGold)
+                    Text(
+                        text = "获得 +${state.earnedStars} 颗小星星",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color(0xFF78350F)
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+
+            // White cat puzzle piece reward card
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("quiz_cat_reward_card"),
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(2.dp, PrimaryCoral.copy(alpha = 0.45f)),
+                shadowElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    CatPuzzleThumbnail(
+                        card = activeCard,
+                        unlockedPieces = unlockedInCard,
+                        modifier = Modifier.size(104.dp)
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = PrimaryPeachContainer
+                        ) {
+                            Text(
+                                text = if (state.newlyUnlockedPieces > 0)
+                                    "🧩 获得 +${state.newlyUnlockedPieces} 块小白猫拼图碎片！"
+                                else
+                                    "✨ 小白猫画册全部集齐啦！",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = PrimaryCoral,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Text(
+                            text = "${activeCard.title} ($unlockedInCard/${activeCard.pieceCount} 块)",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (unlockedInCard >= activeCard.pieceCount)
+                                "太棒了！这张小白猫画片已完全解锁！"
+                            else
+                                "再集 ${activeCard.pieceCount - unlockedInCard} 块就能拼出完整画片！",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = onOpenCatAlbum,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("quiz_open_album_button"),
+                            shape = CircleShape,
+                            border = BorderStroke(1.2.dp, PrimaryCoral.copy(alpha = 0.5f))
+                        ) {
+                            Icon(Icons.Rounded.Collections, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("查看小白猫画册")
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(22.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onBackToModes,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .testTag("quiz_back_modes_button"),
+                    shape = CircleShape
+                ) {
+                    Text("换个玩法")
+                }
+                Button(
+                    onClick = onPlayAgain,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .testTag("quiz_play_again_button"),
+                    shape = CircleShape
+                ) {
+                    Icon(Icons.Rounded.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("再玩一次")
+                }
+            }
+        }
+    }
+}
