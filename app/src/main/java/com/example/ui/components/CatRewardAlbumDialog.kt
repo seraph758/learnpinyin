@@ -82,19 +82,23 @@ fun RewardCardImage(
 ) {
     when (source) {
         is RewardImageSource.Drawable -> {
-            Image(
-                painter = painterResource(id = source.resId),
+            AsyncDrawableImage(
+                resId = source.resId,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
+                maxDimPx = 480,
                 modifier = modifier
             )
         }
         is RewardImageSource.LocalFile -> {
-            val bitmap by produceState<ImageBitmap?>(initialValue = null, source.filePath) {
-                value = withContext(Dispatchers.IO) {
-                    runCatching {
-                        BitmapFactory.decodeFile(source.filePath)?.asImageBitmap()
-                    }.getOrNull()
+            val cachedImmediately = remember(source.filePath) {
+                AppBitmapCache.get("file_${source.filePath}_480")
+            }
+            val bitmap by produceState<ImageBitmap?>(initialValue = cachedImmediately, source.filePath) {
+                if (value == null) {
+                    value = withContext(Dispatchers.IO) {
+                        AppBitmapCache.decodeSampledFile(source.filePath, maxDimPx = 480)
+                    }
                 }
             }
             val loaded = bitmap
@@ -359,7 +363,7 @@ fun CatRewardAlbumDialog(
                     ) {
                         if (useTwoColumns) {
                             val pairs = cards.chunked(2)
-                            items(pairs.size) { rowIdx ->
+                            items(pairs.size, key = { idx -> "row_${pairs[idx].first().id}" }) { rowIdx ->
                                 val rowCards = pairs[rowIdx]
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -386,7 +390,7 @@ fun CatRewardAlbumDialog(
                                 }
                             }
                         } else {
-                            items(cards.size) { idx ->
+                            items(cards.size, key = { idx -> cards[idx].id }) { idx ->
                                 val card = cards[idx]
                                 val pieces = (progressMap[card.id] ?: 0).coerceIn(0, card.pieceCount)
                                 CatAlbumCardItem(

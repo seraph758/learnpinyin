@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +56,7 @@ import com.example.data.PinyinBlender
 import com.example.model.BlendResult
 import com.example.model.PinyinTone
 import com.example.ui.BlendingState
+import com.example.ui.components.AsyncDrawableImage
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.adaptiveCardTint
 import com.example.ui.components.isDarkPalette
@@ -83,6 +85,12 @@ fun BlendingLabScreen(
     onSpeakBatch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val validFinals = remember(state.selectedInitial) {
+        PinyinBlender.blendableFinals.filterTo(hashSetOf()) { fin ->
+            PinyinBlender.checkValidity(state.selectedInitial, fin).first
+        }
+    }
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isTablet = maxWidth >= 740.dp
 
@@ -184,11 +192,10 @@ fun BlendingLabScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     PinyinBlender.blendableFinals.forEach { fin ->
-                                        val isValidPair = PinyinBlender.checkValidity(state.selectedInitial, fin).first
                                         FinalTile(
                                             fin = fin,
                                             isSelected = state.selectedFinal == fin,
-                                            isValidPair = isValidPair,
+                                            isValidPair = fin in validFinals,
                                             onClick = { onSelectFinal(fin) }
                                         )
                                     }
@@ -204,9 +211,9 @@ fun BlendingLabScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                item { BlendingHeader(onRandomize = onRandomize) }
-                item { TrainArtworkCard() }
-                item {
+                item(key = "header") { BlendingHeader(onRandomize = onRandomize) }
+                item(key = "artwork") { TrainArtworkCard() }
+                item(key = "result") {
                     BlendResultCard(
                         state = state,
                         onSpeakInitial = onSpeakInitial,
@@ -215,7 +222,7 @@ fun BlendingLabScreen(
                     )
                 }
                 if (state.randomBatch.isNotEmpty()) {
-                    item {
+                    item(key = "batch") {
                         RandomBlendBatchTray(
                             batch = state.randomBatch,
                             activeSyllable = state.result.syllableWithTone,
@@ -224,13 +231,13 @@ fun BlendingLabScreen(
                         )
                     }
                 }
-                item {
+                item(key = "tones") {
                     ToneSelectorSection(
                         selectedTone = state.selectedTone,
                         onSelectTone = onSelectTone
                     )
                 }
-                item {
+                item(key = "initials") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "2. 选择声母车厢",
@@ -238,7 +245,7 @@ fun BlendingLabScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(PinyinBlender.blendableInitials) { init ->
+                            items(PinyinBlender.blendableInitials, key = { it }) { init ->
                                 InitialTile(
                                     init = init,
                                     isSelected = state.selectedInitial == init,
@@ -248,7 +255,7 @@ fun BlendingLabScreen(
                         }
                     }
                 }
-                item {
+                item(key = "finals") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "3. 选择韵母车厢（高亮为可拼组合）",
@@ -256,19 +263,18 @@ fun BlendingLabScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(PinyinBlender.blendableFinals) { fin ->
-                                val isValidPair = PinyinBlender.checkValidity(state.selectedInitial, fin).first
+                            items(PinyinBlender.blendableFinals, key = { it }) { fin ->
                                 FinalTile(
                                     fin = fin,
                                     isSelected = state.selectedFinal == fin,
-                                    isValidPair = isValidPair,
+                                    isValidPair = fin in validFinals,
                                     onClick = { onSelectFinal(fin) }
                                 )
                             }
                         }
                     }
                 }
-                item { Spacer(Modifier.height(12.dp)) }
+                item(key = "spacer") { Spacer(Modifier.height(12.dp)) }
             }
         }
     }
@@ -416,12 +422,13 @@ private fun TrainArtworkCard() {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
-        shadowElevation = 2.dp
+        shadowElevation = 0.dp
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.img_blend_train),
+        AsyncDrawableImage(
+            resId = R.drawable.img_blend_train,
             contentDescription = "小雪列车长拼读小火车插画",
             contentScale = ContentScale.Crop,
+            maxDimPx = 720,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(142.dp)

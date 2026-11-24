@@ -257,18 +257,13 @@ fun QuizAchievementBannerCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .bouncyPressScale(interactionSource)
             .clip(RoundedCornerShape(26.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
-                onClick = onOpenAchievements
-            )
+            .clickable(onClick = onOpenAchievements)
             .testTag("quiz_achievement_banner"),
         shape = RoundedCornerShape(26.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.8.dp, accent.copy(alpha = 0.40f)),
-        shadowElevation = 2.dp
+        shadowElevation = 0.dp
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -583,7 +578,7 @@ fun PinyinAchievementWallDialog(
                         contentPadding = PaddingValues(18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        item {
+                        item(key = "achievement_wall_summary") {
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
                                 color = adaptiveCardTint(PrimaryPeachContainer, PrimaryCoral, 0.18f),
@@ -630,7 +625,10 @@ fun PinyinAchievementWallDialog(
 
                         if (useTwoColumns) {
                             val pairs = badges.chunked(2)
-                            items(pairs.size) { rowIdx ->
+                            items(
+                                count = pairs.size,
+                                key = { rowIdx -> "badge_row_${pairs[rowIdx].first().id}" }
+                            ) { rowIdx ->
                                 val rowBadges = pairs[rowIdx]
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -654,7 +652,10 @@ fun PinyinAchievementWallDialog(
                                 }
                             }
                         } else {
-                            items(badges.size) { idx ->
+                            items(
+                                count = badges.size,
+                                key = { idx -> badges[idx].id }
+                            ) { idx ->
                                 val badge = badges[idx]
                                 AchievementBadgeDetailCard(
                                     badge = badge,
@@ -690,14 +691,8 @@ private fun AchievementBadgeDetailCard(
 
     Surface(
         modifier = modifier
-            .bouncyPressScale(interactionSource)
             .clip(RoundedCornerShape(24.dp))
-            .clickable(
-                enabled = unlocked,
-                interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
-                onClick = onClick
-            )
+            .clickable(enabled = unlocked, onClick = onClick)
             .testTag("achievement_card_${badge.id}"),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -705,7 +700,7 @@ private fun AchievementBadgeDetailCard(
             width = if (unlocked) 2.dp else 1.4.dp,
             color = if (unlocked) style.accent.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline
         ),
-        shadowElevation = if (unlocked) 2.dp else 0.dp
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier.padding(14.dp),

@@ -1,11 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,20 +31,30 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SettingsVoice
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,29 +63,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material.icons.rounded.CardGiftcard
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SettingsVoice
-import androidx.compose.ui.text.style.TextAlign
 import com.example.audio.TtsEngineState
 import com.example.model.CatRewardsCatalog
+import com.example.model.EncouragementNote
 import com.example.model.PinyinCategory
 import com.example.model.PinyinItem
 import com.example.ui.PinyinUiState
+import com.example.ui.components.AsyncDrawableImage
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.CatRewardAlbumDialog
 import com.example.ui.components.RewardCardImage
 import com.example.ui.components.StarBadgePill
 import com.example.ui.components.adaptiveCardTint
-import com.example.ui.components.bouncyPressScale
 import com.example.ui.components.categoryAccentColor
 import com.example.ui.components.categoryContainerColor
 import com.example.ui.components.isDarkPalette
@@ -84,9 +91,6 @@ import com.example.ui.theme.PrimaryCoral
 import com.example.ui.theme.PrimaryPeachContainer
 import com.example.ui.theme.SecondaryMint
 import com.example.ui.theme.SecondaryMintContainer
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 
 @Composable
 fun HomeScreen(
@@ -98,6 +102,8 @@ fun HomeScreen(
     onNavigateToQuiz: () -> Unit,
     onOpenParentGuide: () -> Unit,
     onPlayCatMeow: (String) -> Unit,
+    onNextEncouragement: () -> Unit,
+    onSpeakEncouragement: () -> Unit,
     onOpenTtsInstall: () -> Unit,
     onOpenTtsSettings: () -> Unit,
     onRetryAudio: () -> Unit,
@@ -114,7 +120,7 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             // Top Welcome Bar with Cute Cartoon Avatar
-            item {
+            item(key = "home_welcome_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -125,10 +131,11 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_launcher_mascot),
+                        AsyncDrawableImage(
+                            resId = R.drawable.img_launcher_mascot,
                             contentDescription = "小雪卡通头像",
                             contentScale = ContentScale.Crop,
+                            maxDimPx = 192,
                             modifier = Modifier
                                 .size(52.dp)
                                 .clip(CircleShape)
@@ -183,7 +190,7 @@ fun HomeScreen(
             }
 
             if (uiState.ttsState is TtsEngineState.MissingChineseData || uiState.ttsState is TtsEngineState.Unavailable) {
-                item {
+                item(key = "home_tts_notice") {
                     TtsMissingNoticeBanner(
                         ttsState = uiState.ttsState,
                         onOpenTtsInstall = onOpenTtsInstall,
@@ -195,7 +202,7 @@ fun HomeScreen(
 
             // Hero Banner + Daily Featured Spotlight (side-by-side on tablets)
             if (isTablet) {
-                item {
+                item(key = "home_hero_and_featured_tablet") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -221,14 +228,14 @@ fun HomeScreen(
                     }
                 }
             } else {
-                item {
+                item(key = "home_hero_banner") {
                     HeroGardenBanner(
                         masteredCount = uiState.masteredCount,
                         totalCount = uiState.allItems.size,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                item {
+                item(key = "home_daily_featured") {
                     DailyFeaturedCard(
                         featured = uiState.dailyFeaturedItem,
                         onOpenDetail = onOpenDetail,
@@ -239,8 +246,17 @@ fun HomeScreen(
                 }
             }
 
+            // Encouragement Station dedicated for Sun Jiayang & Xiaoxue
+            item(key = "home_encouragement_station") {
+                EncouragementStationCard(
+                    note = uiState.currentEncouragement,
+                    onSpeakEncouragement = onSpeakEncouragement,
+                    onNextEncouragement = onNextEncouragement
+                )
+            }
+
             // Section: Three Pinyin Kingdoms
-            item {
+            item(key = "home_kingdoms_header") {
                 Text(
                     text = "🌈 拼音三座小岛",
                     style = MaterialTheme.typography.titleLarge,
@@ -248,7 +264,7 @@ fun HomeScreen(
                 )
             }
 
-            item {
+            item(key = "home_kingdoms_list") {
                 val categories = PinyinCategory.entries
                 if (isWideTablet) {
                     Row(
@@ -283,7 +299,7 @@ fun HomeScreen(
             }
 
             // Section: Interactive Play & Practice Modes
-            item {
+            item(key = "home_practice_header") {
                 Text(
                     text = "🎈 趣味练习营",
                     style = MaterialTheme.typography.titleLarge,
@@ -291,7 +307,7 @@ fun HomeScreen(
                 )
             }
 
-            item {
+            item(key = "home_quick_actions") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -319,7 +335,7 @@ fun HomeScreen(
                 }
             }
 
-            item {
+            item(key = "home_cat_album") {
                 val cards = uiState.allRewardCards
                 val progressMap = uiState.rewardProgressMap
                 val unlockedTotal = CatRewardsCatalog.totalUnlockedPieces(cards, progressMap)
@@ -328,21 +344,16 @@ fun HomeScreen(
                 val firstCompletedCard = cards.firstOrNull { card ->
                     (progressMap[card.id] ?: 0) >= card.pieceCount
                 }
-                val albumInteraction = remember { MutableInteractionSource() }
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .bouncyPressScale(albumInteraction)
                         .clip(RoundedCornerShape(26.dp))
-                        .clickable(
-                            interactionSource = albumInteraction,
-                            indication = androidx.compose.material3.ripple()
-                        ) { showCatAlbum = true }
+                        .clickable { showCatAlbum = true }
                         .testTag("home_cat_album_card"),
                     shape = RoundedCornerShape(26.dp),
                     color = adaptiveCardTint(PrimaryPeachContainer.copy(alpha = 0.72f), PrimaryCoral, 0.20f),
                     border = BorderStroke(1.8.dp, PrimaryCoral.copy(alpha = 0.42f)),
-                    shadowElevation = 1.5.dp
+                    shadowElevation = 0.dp
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -401,7 +412,7 @@ fun HomeScreen(
                 }
             }
 
-            item { Spacer(Modifier.height(12.dp)) }
+            item(key = "home_bottom_spacer") { Spacer(Modifier.height(12.dp)) }
         }
     }
 
@@ -520,17 +531,18 @@ private fun HeroGardenBanner(
         modifier = modifier,
         shape = RoundedCornerShape(30.dp),
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(194.dp)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_hero_garden),
+            AsyncDrawableImage(
+                resId = R.drawable.img_hero_garden,
                 contentDescription = "小雪学拼音彩虹草地插画",
                 contentScale = ContentScale.Crop,
+                maxDimPx = 768,
                 modifier = Modifier.fillMaxSize()
             )
             Box(
@@ -607,20 +619,15 @@ private fun DailyFeaturedCard(
 ) {
     val accent = categoryAccentColor(featured.category)
     val softBg = adaptiveCardTint(categoryContainerColor(featured.category), accent, 0.22f)
-    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
-            .bouncyPressScale(interactionSource)
             .clip(RoundedCornerShape(30.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple()
-            ) { onOpenDetail(featured) }
+            .clickable { onOpenDetail(featured) }
             .testTag("daily_featured_card"),
         shape = RoundedCornerShape(30.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(2.dp, accent.copy(alpha = 0.4f)),
-        shadowElevation = 2.dp
+        shadowElevation = 0.dp
     ) {
         if (verticalLayout) {
             Column(
@@ -790,21 +797,15 @@ private fun KingdomCard(
 ) {
     val accent = categoryAccentColor(category)
     val container = adaptiveCardTint(categoryContainerColor(category), accent, 0.22f)
-    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
-            .bouncyPressScale(interactionSource)
             .clip(RoundedCornerShape(28.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
-                onClick = onClick
-            )
+            .clickable(onClick = onClick)
             .testTag("kingdom_card_${category.name.lowercase()}"),
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.8.dp, accent.copy(alpha = 0.28f)),
-        shadowElevation = 1.5.dp
+        shadowElevation = 0.dp
     ) {
         if (compactVertical) {
             Column(
@@ -951,22 +952,16 @@ private fun QuickActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     val dark = isDarkPalette()
     Surface(
         modifier = modifier
-            .bouncyPressScale(interactionSource)
             .clip(RoundedCornerShape(28.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
-                onClick = onClick
-            )
+            .clickable(onClick = onClick)
             .testTag(tag),
         shape = RoundedCornerShape(28.dp),
         color = adaptiveCardTint(container, accent, 0.20f),
         border = BorderStroke(1.8.dp, accent.copy(alpha = 0.32f)),
-        shadowElevation = 1.5.dp
+        shadowElevation = 0.dp
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -1001,3 +996,145 @@ private fun QuickActionTile(
         }
     }
 }
+
+@Composable
+private fun EncouragementStationCard(
+    note: EncouragementNote,
+    onSpeakEncouragement: () -> Unit,
+    onNextEncouragement: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val dark = isDarkPalette()
+    val warmBg = adaptiveCardTint(HoneyGoldContainer.copy(alpha = 0.56f), HoneyGold, 0.16f)
+    val badgeBg = adaptiveCardTint(PrimaryPeachContainer, PrimaryCoral, 0.22f)
+    val titleColor = if (dark) HoneyGold else Color(0xFF78350F)
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("home_encouragement_card"),
+        shape = RoundedCornerShape(28.dp),
+        color = warmBg,
+        border = BorderStroke(1.8.dp, HoneyGold.copy(alpha = 0.58f)),
+        shadowElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(badgeBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Favorite,
+                            contentDescription = "小雪的加油鼓励",
+                            tint = PrimaryCoral,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    AutoFitSingleLineText(
+                        text = "🌟 小雪加油鼓励站",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = titleColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = badgeBg,
+                    border = BorderStroke(1.dp, PrimaryCoral.copy(alpha = 0.35f))
+                ) {
+                    AutoFitSingleLineText(
+                        text = note.badge,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = PrimaryCoral,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            AnimatedContent(
+                targetState = note,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(160)) togetherWith fadeOut(animationSpec = tween(120))
+                },
+                label = "encouragementNoteTransition"
+            ) { current ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AutoFitSingleLineText(
+                        text = current.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = current.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onSpeakEncouragement,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .testTag("speak_encouragement_button"),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryCoral)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    AutoFitSingleLineText("听小雪鼓励")
+                }
+                OutlinedButton(
+                    onClick = onNextEncouragement,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .testTag("next_encouragement_button"),
+                    shape = CircleShape,
+                    border = BorderStroke(1.4.dp, HoneyGold.copy(alpha = 0.8f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        tint = titleColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    AutoFitSingleLineText("换一句", color = titleColor)
+                }
+            }
+        }
+    }
+}
+

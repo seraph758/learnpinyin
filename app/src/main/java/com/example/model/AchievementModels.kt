@@ -1,5 +1,7 @@
 package com.example.model
 
+import androidx.compose.runtime.Immutable
+
 enum class BadgeTier {
     SPROUT,
     EXPLORER,
@@ -9,6 +11,7 @@ enum class BadgeTier {
     GRANDMASTER
 }
 
+@Immutable
 data class PinyinMasterBadge(
     val id: String,
     val rankLabel: String,

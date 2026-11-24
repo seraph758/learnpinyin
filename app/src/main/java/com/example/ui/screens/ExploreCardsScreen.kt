@@ -54,13 +54,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.local.PinyinProgressEntity
 import com.example.model.PinyinItem
 import com.example.model.PinyinTone
 import com.example.ui.ExploreFilter
 import com.example.ui.PinyinUiState
+import com.example.ui.components.AsyncDrawableImage
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.adaptiveCardTint
-import com.example.ui.components.bouncyPressScale
 import com.example.ui.components.categoryAccentColor
 import com.example.ui.components.categoryContainerColor
 import com.example.ui.theme.FredokaFontFamily
@@ -107,7 +108,7 @@ fun ExploreCardsScreen(
                         items = items,
                         selectedId = activeDetailItem.id,
                         showSelectedHighlight = true,
-                        uiState = uiState,
+                        progressMap = uiState.progressMap,
                         onItemClick = { item ->
                             selectedDetailId = item.id
                             if (uiState.quickListenMode || uiState.preferences.autoPronounce) {
@@ -158,7 +159,7 @@ fun ExploreCardsScreen(
                     items = items,
                     selectedId = null,
                     showSelectedHighlight = false,
-                    uiState = uiState,
+                    progressMap = uiState.progressMap,
                     onItemClick = onCardTap
                 )
             }
@@ -221,7 +222,7 @@ private fun ExploreHeaderAndFilters(
         contentPadding = PaddingValues(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(ExploreFilter.entries) { filter ->
+        items(ExploreFilter.entries, key = { it.name }) { filter ->
             val selected = uiState.exploreFilter == filter
             FilterChip(
                 selected = selected,
@@ -250,7 +251,7 @@ private fun ExploreGridContent(
     items: List<PinyinItem>,
     selectedId: String?,
     showSelectedHighlight: Boolean,
-    uiState: PinyinUiState,
+    progressMap: Map<String, PinyinProgressEntity>,
     onItemClick: (PinyinItem) -> Unit
 ) {
     if (items.isEmpty()) {
@@ -264,10 +265,11 @@ private fun ExploreGridContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_mascot_cheer),
+                AsyncDrawableImage(
+                    resId = R.drawable.img_mascot_cheer,
                     contentDescription = "小雪陪伴卡片",
                     contentScale = ContentScale.Crop,
+                    maxDimPx = 360,
                     modifier = Modifier
                         .size(124.dp)
                         .clip(CircleShape)
@@ -295,7 +297,7 @@ private fun ExploreGridContent(
             modifier = Modifier.fillMaxSize()
         ) {
             items(items, key = { it.id }) { item ->
-                val isMastered = uiState.progressMap[item.id]?.isMastered == true
+                val isMastered = progressMap[item.id]?.isMastered == true
                 val isSelected = showSelectedHighlight && item.id == selectedId
                 PinyinGridCard(
                     item = item,
@@ -317,19 +319,13 @@ private fun PinyinGridCard(
 ) {
     val accent = categoryAccentColor(item.category)
     val softBg = adaptiveCardTint(categoryContainerColor(item.category), accent, 0.22f)
-    val interactionSource = remember { MutableInteractionSource() }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .height(120.dp)
-            .bouncyPressScale(interactionSource)
             .clip(RoundedCornerShape(26.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
-                onClick = onClick
-            )
+            .clickable(onClick = onClick)
             .testTag("pinyin_card_${item.id}"),
         shape = RoundedCornerShape(26.dp),
         color = if (isSelected) softBg else MaterialTheme.colorScheme.surface,
@@ -345,7 +341,7 @@ private fun PinyinGridCard(
                 else -> accent.copy(alpha = 0.28f)
             }
         ),
-        shadowElevation = if (isSelected) 3.dp else 1.5.dp
+        shadowElevation = 0.dp
     ) {
         Box(modifier = Modifier.fillMaxSize().padding(10.dp)) {
             if (isMastered) {

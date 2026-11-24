@@ -2,11 +2,14 @@ package com.example.ui
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.audio.PinyinAudioEngine
 import com.example.audio.TtsEngineState
+import com.example.data.FinalsAndWholeData
+import com.example.data.InitialsData
 import com.example.data.PinyinBlender
 import com.example.data.PinyinCurriculum
 import com.example.data.PinyinRepository
@@ -18,6 +21,8 @@ import com.example.model.BlendResult
 import com.example.model.CatRewardCard
 import com.example.model.CatRewardsCatalog
 import com.example.model.CustomRewardMeta
+import com.example.model.EncouragementCatalog
+import com.example.model.EncouragementNote
 import com.example.model.PinyinAchievementsCatalog
 import com.example.model.PinyinCategory
 import com.example.model.PinyinItem
@@ -42,8 +47,11 @@ enum class ExploreFilter(val label: String) {
     MASTERED("已掌握")
 }
 
+@Immutable
 sealed interface QuizScreenState {
+    @Immutable
     data object ModeSelection : QuizScreenState
+    @Immutable
     data class Active(
         val mode: QuizMode,
         val questions: List<QuizQuestion>,
@@ -53,6 +61,7 @@ sealed interface QuizScreenState {
         val streak: Int,
         val maxStreak: Int
     ) : QuizScreenState
+    @Immutable
     data class Completed(
         val mode: QuizMode,
         val score: Int,
@@ -67,6 +76,7 @@ sealed interface QuizScreenState {
     ) : QuizScreenState
 }
 
+@Immutable
 data class BlendingState(
     val selectedInitial: String = "b",
     val selectedFinal: String = "a",
@@ -75,6 +85,7 @@ data class BlendingState(
     val randomBatch: List<BlendResult> = emptyList()
 )
 
+@Immutable
 data class PinyinUiState(
     val allItems: List<PinyinItem> = PinyinCurriculum.allItems,
     val progressMap: Map<String, PinyinProgressEntity> = emptyMap(),
@@ -85,32 +96,16 @@ data class PinyinUiState(
     val blendingState: BlendingState = BlendingState(),
     val quizState: QuizScreenState = QuizScreenState.ModeSelection,
     val dailyFeaturedItem: PinyinItem = PinyinCurriculum.allItems.first(),
-    val ttsState: TtsEngineState = TtsEngineState.Checking
+    val ttsState: TtsEngineState = TtsEngineState.Checking,
+    val currentEncouragement: EncouragementNote = EncouragementCatalog.notes.first(),
+    val allRewardCards: List<CatRewardCard> = CatRewardsCatalog.builtInCards,
+    val rewardProgressMap: Map<String, Int> = emptyMap(),
+    val masteredCount: Int = 0,
+    val masteredByCategory: Map<PinyinCategory, Int> = emptyMap(),
+    val filteredItems: List<PinyinItem> = PinyinCurriculum.allItems
 ) {
-    val allRewardCards: List<CatRewardCard>
-        get() = CatRewardsCatalog.mergeCards(preferences.customRewards)
-
-    val rewardProgressMap: Map<String, Int>
-        get() = CatRewardsCatalog.normalizeProgressMap(
-            allRewardCards,
-            preferences.rewardProgressMap,
-            preferences.catPuzzlePieces
-        )
-
-    val masteredCount: Int
-        get() = progressMap.values.count { it.isMastered }
-
     fun masteredCountFor(category: PinyinCategory): Int =
-        allItems.count { it.category == category && progressMap[it.id]?.isMastered == true }
-
-    val filteredItems: List<PinyinItem>
-        get() = when (exploreFilter) {
-            ExploreFilter.ALL -> allItems
-            ExploreFilter.INITIALS -> allItems.filter { it.category == PinyinCategory.INITIALS }
-            ExploreFilter.FINALS -> allItems.filter { it.category == PinyinCategory.FINALS }
-            ExploreFilter.WHOLE -> allItems.filter { it.category == PinyinCategory.WHOLE_SYLLABLES }
-            ExploreFilter.MASTERED -> allItems.filter { progressMap[it.id]?.isMastered == true }
-        }
+        masteredByCategory[category] ?: 0
 }
 
 class PinyinViewModel(
@@ -118,30 +113,32 @@ class PinyinViewModel(
     private val audioEngine: PinyinAudioEngine
 ) : ViewModel() {
 
+    private val dayOfYear: Int = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
     private val exploreFilter = MutableStateFlow(ExploreFilter.ALL)
     private val quickListenMode = MutableStateFlow(false)
     private val blendingState = MutableStateFlow(BlendingState())
     private val quizState = MutableStateFlow<QuizScreenState>(QuizScreenState.ModeSelection)
+    private val encouragementIndex = MutableStateFlow(dayOfYear % EncouragementCatalog.notes.size)
 
-    private val dailyFeaturedItem: PinyinItem = run {
-        val dayOfYear = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+    private val dailyFeaturedItem: PinyinItem =
         PinyinCurriculum.allItems[dayOfYear % PinyinCurriculum.allItems.size]
-    }
 
     private data class InteractionState(
         val filter: ExploreFilter,
         val quickListen: Boolean,
         val blend: BlendingState,
-        val quiz: QuizScreenState
+        val quiz: QuizScreenState,
+        val encIndex: Int
     )
 
     private val interactionFlow = combine(
         exploreFilter,
         quickListenMode,
         blendingState,
-        quizState
-    ) { filter, quickListen, blend, quiz ->
-        InteractionState(filter, quickListen, blend, quiz)
+        quizState,
+        encouragementIndex
+    ) { filter, quickListen, blend, quiz, encIdx ->
+        InteractionState(filter, quickListen, blend, quiz, encIdx)
     }
 
     val uiState: StateFlow<PinyinUiState> = combine(
@@ -151,8 +148,40 @@ class PinyinViewModel(
         interactionFlow,
         audioEngine.ttsState
     ) { progressMap, stats, prefs, interaction, ttsState ->
+        val items = repository.allItems
+        val mergedCards = if (prefs.customRewards.isEmpty()) {
+            CatRewardsCatalog.builtInCards
+        } else {
+            CatRewardsCatalog.mergeCards(prefs.customRewards)
+        }
+        val normalizedRewards = CatRewardsCatalog.normalizeProgressMap(
+            mergedCards,
+            prefs.rewardProgressMap,
+            prefs.catPuzzlePieces
+        )
+        var masteredTotal = 0
+        var masteredInit = 0
+        var masteredFin = 0
+        var masteredWhole = 0
+        for (item in items) {
+            if (progressMap[item.id]?.isMastered == true) {
+                masteredTotal++
+                when (item.category) {
+                    PinyinCategory.INITIALS -> masteredInit++
+                    PinyinCategory.FINALS -> masteredFin++
+                    PinyinCategory.WHOLE_SYLLABLES -> masteredWhole++
+                }
+            }
+        }
+        val filtered = when (interaction.filter) {
+            ExploreFilter.ALL -> items
+            ExploreFilter.INITIALS -> InitialsData.all
+            ExploreFilter.FINALS -> FinalsAndWholeData.finals
+            ExploreFilter.WHOLE -> FinalsAndWholeData.wholeSyllables
+            ExploreFilter.MASTERED -> items.filter { progressMap[it.id]?.isMastered == true }
+        }
         PinyinUiState(
-            allItems = repository.allItems,
+            allItems = items,
             progressMap = progressMap,
             stats = stats,
             preferences = prefs,
@@ -161,12 +190,25 @@ class PinyinViewModel(
             blendingState = interaction.blend,
             quizState = interaction.quiz,
             dailyFeaturedItem = dailyFeaturedItem,
-            ttsState = ttsState
+            ttsState = ttsState,
+            currentEncouragement = EncouragementCatalog.noteAt(interaction.encIndex),
+            allRewardCards = mergedCards,
+            rewardProgressMap = normalizedRewards,
+            masteredCount = masteredTotal,
+            masteredByCategory = mapOf(
+                PinyinCategory.INITIALS to masteredInit,
+                PinyinCategory.FINALS to masteredFin,
+                PinyinCategory.WHOLE_SYLLABLES to masteredWhole
+            ),
+            filteredItems = filtered
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = PinyinUiState(dailyFeaturedItem = dailyFeaturedItem)
+        initialValue = PinyinUiState(
+            dailyFeaturedItem = dailyFeaturedItem,
+            currentEncouragement = EncouragementCatalog.noteForDay(dayOfYear)
+        )
     )
 
     fun retryAudioInit() {
@@ -179,6 +221,20 @@ class PinyinViewModel(
             slowSpeech = uiState.value.preferences.slowSpeech,
             playChime = false
         )
+    }
+
+    fun nextEncouragement(speakAloud: Boolean = false) {
+        val nextIdx = (encouragementIndex.value + 1) % EncouragementCatalog.notes.size
+        encouragementIndex.value = nextIdx
+        if (speakAloud) {
+            val note = EncouragementCatalog.noteAt(nextIdx)
+            audioEngine.playMeowSound(voicePhrase = note.voiceLine)
+        }
+    }
+
+    fun speakCurrentEncouragement() {
+        val note = uiState.value.currentEncouragement
+        audioEngine.playMeowSound(voicePhrase = note.voiceLine)
     }
 
     fun setExploreFilter(filter: ExploreFilter) {
@@ -504,7 +560,7 @@ class PinyinViewModel(
             val metas = items.mapIndexedNotNull { index, (uri, title) ->
                 val savedPath = CustomRewardStorage.copyImageToInternalStorage(context, uri)
                     ?: return@mapIndexedNotNull null
-                CustomRewardMeta(
+                com.example.model.CustomRewardMeta(
                     id = "custom_${UUID.randomUUID()}",
                     title = title.ifBlank { "专属奖励画片" },
                     caption = "爸爸妈妈为你准备的惊喜画片！",

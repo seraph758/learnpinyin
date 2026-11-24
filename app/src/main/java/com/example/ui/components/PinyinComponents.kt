@@ -1,10 +1,15 @@
 package com.example.ui.components
 
+import android.content.res.Resources
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +18,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,8 +48,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,11 +69,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -77,7 +86,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
@@ -86,6 +94,7 @@ import androidx.compose.ui.unit.sp
 import com.example.model.PinyinCategory
 import com.example.model.PinyinTone
 import com.example.ui.theme.BerryPlum
+import com.example.ui.theme.DarkBackground
 import com.example.ui.theme.ErrorRose
 import com.example.ui.theme.ErrorRoseContainer
 import com.example.ui.theme.FredokaFontFamily
@@ -99,6 +108,8 @@ import com.example.ui.theme.SecondaryMint
 import com.example.ui.theme.SecondaryMintContainer
 import com.example.ui.theme.TertiarySky
 import com.example.ui.theme.TertiarySkyContainer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 fun categoryAccentColor(category: PinyinCategory): Color = when (category) {
     PinyinCategory.INITIALS -> PrimaryCoral
@@ -113,7 +124,7 @@ fun categoryContainerColor(category: PinyinCategory): Color = when (category) {
 }
 
 @Composable
-fun isDarkPalette(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+fun isDarkPalette(): Boolean = MaterialTheme.colorScheme.background == DarkBackground
 
 @Composable
 fun adaptiveCardTint(lightContainer: Color, accent: Color, darkAlpha: Float = 0.18f): Color {
@@ -124,9 +135,92 @@ fun adaptiveCardTint(lightContainer: Color, accent: Color, darkAlpha: Float = 0.
     }
 }
 
+object AppBitmapCache {
+    private const val MAX_ENTRIES = 28
+    private val cache = object : LruCache<String, ImageBitmap>(MAX_ENTRIES) {}
+
+    fun get(key: String): ImageBitmap? = synchronized(cache) { cache.get(key) }
+
+    fun put(key: String, bitmap: ImageBitmap) {
+        synchronized(cache) { cache.put(key, bitmap) }
+    }
+
+    fun calculateSampleSize(rawW: Int, rawH: Int, maxDimPx: Int): Int {
+        var sample = 1
+        if (rawW > maxDimPx || rawH > maxDimPx) {
+            val halfW = rawW / 2
+            val halfH = rawH / 2
+            while ((halfW / sample) >= maxDimPx && (halfH / sample) >= maxDimPx) {
+                sample *= 2
+            }
+        }
+        return sample.coerceAtLeast(1)
+    }
+
+    fun decodeSampledResource(res: Resources, @DrawableRes resId: Int, maxDimPx: Int): ImageBitmap? {
+        val key = "res_${resId}_$maxDimPx"
+        get(key)?.let { return it }
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeResource(res, resId, bounds)
+            val sampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight, maxDimPx)
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            BitmapFactory.decodeResource(res, resId, decodeOpts)?.asImageBitmap()?.also {
+                put(key, it)
+            }
+        }.getOrNull()
+    }
+
+    fun decodeSampledFile(filePath: String, maxDimPx: Int): ImageBitmap? {
+        val key = "file_${filePath}_$maxDimPx"
+        get(key)?.let { return it }
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(filePath, bounds)
+            val sampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight, maxDimPx)
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            BitmapFactory.decodeFile(filePath, decodeOpts)?.asImageBitmap()?.also {
+                put(key, it)
+            }
+        }.getOrNull()
+    }
+}
+
+@Composable
+fun AsyncDrawableImage(
+    @DrawableRes resId: Int,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+    maxDimPx: Int = 512,
+    placeholderColor: Color = PrimaryPeachContainer.copy(alpha = 0.45f)
+) {
+    val context = LocalContext.current
+    val cacheKey = "res_${resId}_$maxDimPx"
+    val cachedImmediately = remember(cacheKey) { AppBitmapCache.get(cacheKey) }
+    val bitmap by produceState<ImageBitmap?>(initialValue = cachedImmediately, cacheKey) {
+        if (value == null) {
+            value = withContext(Dispatchers.IO) {
+                AppBitmapCache.decodeSampledResource(context.resources, resId, maxDimPx)
+            }
+        }
+    }
+    val loaded = bitmap
+    if (loaded != null) {
+        Image(
+            bitmap = loaded,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = modifier
+        )
+    } else {
+        Box(modifier = modifier.background(placeholderColor))
+    }
+}
+
 /**
- * Automatically shrinks font size smoothly to keep labels/titles/subtitles on a single line
- * without orphan 1-2 character wrapping on narrow phone screens or larger font scales.
+ * High-performance single-line auto-fitting text without BoxWithConstraints subcomposition.
+ * Renders immediately on frame 1 when text fits, and shrinks cleanly in one shot if it overflows.
  */
 @Composable
 fun AutoFitSingleLineText(
@@ -147,57 +241,50 @@ fun AutoFitSingleLineText(
     )
     val baseFontSp = if (baseStyle.fontSize != TextUnit.Unspecified) baseStyle.fontSize.value else 14f
     val minFontSp = minOf(baseFontSp, minFontSize.value)
-    val textMeasurer = rememberTextMeasurer()
-    val density = LocalDensity.current
+    var fittedSp by remember(text, baseFontSp, minFontSp) { mutableFloatStateOf(baseFontSp) }
 
+    val scaleRatio = if (baseFontSp > 0f) fittedSp / baseFontSp else 1f
+    val adjustedLineHeight = if (baseStyle.lineHeight != TextUnit.Unspecified) {
+        (baseStyle.lineHeight.value * scaleRatio).sp
+    } else {
+        TextUnit.Unspecified
+    }
     val boxAlignment = when (textAlign) {
         TextAlign.Center -> Alignment.Center
         TextAlign.End -> Alignment.CenterEnd
         else -> Alignment.CenterStart
     }
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier,
         contentAlignment = boxAlignment
     ) {
-        val maxPx = if (constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
-        val fittedSizeSp = remember(text, baseStyle, maxPx, density.fontScale, minFontSp) {
-            if (maxPx == Int.MAX_VALUE || maxPx <= 0) {
-                baseFontSp
-            } else {
-                var candidate = baseFontSp
-                while (candidate > minFontSp) {
-                    val result = textMeasurer.measure(
-                        text = text,
-                        style = baseStyle.copy(fontSize = candidate.sp),
-                        maxLines = 1,
-                        softWrap = false,
-                        constraints = Constraints(maxWidth = Int.MAX_VALUE)
-                    )
-                    if (result.size.width <= maxPx) break
-                    candidate = (candidate - 0.5f).coerceAtLeast(minFontSp)
-                }
-                candidate
-            }
-        }
-
-        val scaleRatio = if (baseFontSp > 0f) fittedSizeSp / baseFontSp else 1f
-        val adjustedLineHeight = if (baseStyle.lineHeight != TextUnit.Unspecified) {
-            (baseStyle.lineHeight.value * scaleRatio).sp
-        } else {
-            TextUnit.Unspecified
-        }
-
         Text(
             text = text,
             style = baseStyle.copy(
-                fontSize = fittedSizeSp.sp,
+                fontSize = fittedSp.sp,
                 lineHeight = adjustedLineHeight
             ),
             textAlign = textAlign,
             maxLines = 1,
             softWrap = false,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { layoutResult ->
+                if (layoutResult.didOverflowWidth && fittedSp > minFontSp) {
+                    val availablePx = layoutResult.size.width.toFloat()
+                    val intrinsicPx = layoutResult.multiParagraph.maxIntrinsicWidth
+                    val nextSp = if (availablePx > 0f && intrinsicPx > availablePx) {
+                        (fittedSp * (availablePx / intrinsicPx) * 0.96f)
+                            .coerceAtMost(fittedSp - 0.5f)
+                            .coerceAtLeast(minFontSp)
+                    } else {
+                        (fittedSp - 1f).coerceAtLeast(minFontSp)
+                    }
+                    if (nextSp < fittedSp) {
+                        fittedSp = nextSp
+                    }
+                }
+            }
         )
     }
 }
@@ -661,7 +748,8 @@ fun TracingPadCanvas(
     }
     var selectedCrayon by remember { mutableStateOf(accentColor) }
     val completedStrokes = remember(symbol) { mutableStateListOf<ColoredStroke>() }
-    var activePoints by remember(symbol) { mutableStateOf<List<Offset>>(emptyList()) }
+    val activePoints = remember(symbol) { mutableListOf<Offset>() }
+    var activeDrawTick by remember(symbol) { mutableIntStateOf(0) }
     var celebrated by remember(symbol) { mutableStateOf(false) }
     var validationError by remember(symbol) { mutableStateOf<String?>(null) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
@@ -751,7 +839,7 @@ fun TracingPadCanvas(
                 textAlign = TextAlign.Center
             )
 
-            // User drawing layer
+            // User drawing layer (reads activeDrawTick inside DrawScope to skip recomposition during drags)
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
@@ -763,24 +851,32 @@ fun TracingPadCanvas(
                                     validationError = null
                                 }
                                 celebrated = false
-                                activePoints = listOf(offset)
+                                activePoints.clear()
+                                activePoints.add(offset)
+                                activeDrawTick++
                             },
                             onDrag = { change, _ ->
                                 change.consume()
-                                activePoints = activePoints + change.position
+                                activePoints.add(change.position)
+                                activeDrawTick++
                             },
                             onDragEnd = {
                                 if (activePoints.size > 1) {
-                                    completedStrokes.add(ColoredStroke(selectedCrayon, activePoints))
+                                    completedStrokes.add(ColoredStroke(selectedCrayon, activePoints.toList()))
                                 }
-                                activePoints = emptyList()
+                                activePoints.clear()
+                                activeDrawTick++
                             },
                             onDragCancel = {
-                                activePoints = emptyList()
+                                activePoints.clear()
+                                activeDrawTick++
                             }
                         )
                     }
             ) {
+                @Suppress("UNUSED_VARIABLE")
+                val tick = activeDrawTick
+
                 fun drawSmoothStroke(points: List<Offset>, color: Color) {
                     if (points.size < 2) return
                     val path = Path().apply {
@@ -852,7 +948,8 @@ fun TracingPadCanvas(
             OutlinedButton(
                 onClick = {
                     completedStrokes.clear()
-                    activePoints = emptyList()
+                    activePoints.clear()
+                    activeDrawTick++
                     celebrated = false
                     validationError = null
                 },
@@ -912,7 +1009,13 @@ fun TracingPadCanvas(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(6.dp))
-                AutoFitSingleLineText(if (celebrated) "太棒了 +1★" else "完成描红 +1★")
+                AutoFitSingleLineText(
+                    if (celebrated) {
+                        com.example.model.EncouragementCatalog.tracingPraiseFor(tracingCount)
+                    } else {
+                        "完成描红 +1★"
+                    }
+                )
             }
         }
     }

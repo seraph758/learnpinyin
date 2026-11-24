@@ -34,7 +34,7 @@ sealed interface TtsEngineState {
 class PinyinAudioEngine(context: Context) {
 
     private val appContext = context.applicationContext
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var tts: TextToSpeech? = null
     private var isTtsReady = false
     private var isChineseVoiceAvailable = false
@@ -65,13 +65,17 @@ class PinyinAudioEngine(context: Context) {
     )
 
     init {
-        initDefaultTts()
+        scope.launch {
+            initDefaultTts()
+        }
     }
 
     fun retryInit() {
         releaseTtsOnly()
         _ttsState.value = TtsEngineState.Checking
-        initDefaultTts()
+        scope.launch {
+            initDefaultTts()
+        }
     }
 
     private fun initDefaultTts() {

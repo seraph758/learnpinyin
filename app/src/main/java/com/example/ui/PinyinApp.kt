@@ -67,9 +67,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import com.example.R
 import com.example.audio.TtsEngineState
 import com.example.data.PinyinCurriculum
+import com.example.ui.components.AsyncDrawableImage
 import com.example.ui.components.CustomGalleryManagerDialog
 import com.example.ui.components.ParentMathGateDialog
 import com.example.ui.components.StarBadgePill
@@ -101,6 +105,8 @@ private val topLevelDestinations = listOf(
     NavDestinationItem(ROUTE_QUIZ, "闯关", Icons.Rounded.SportsEsports, Icons.Outlined.SportsEsports, "nav_quiz")
 )
 
+private val topLevelRouteSet: Set<String> = topLevelDestinations.mapTo(hashSetOf()) { it.route }
+
 @Composable
 fun PinyinApp(
     viewModel: PinyinViewModel
@@ -109,7 +115,7 @@ fun PinyinApp(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val showTopLevelNav = currentRoute in topLevelDestinations.map { it.route }
+    val showTopLevelNav = currentRoute in topLevelRouteSet
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -187,10 +193,11 @@ fun PinyinApp(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)
                             ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.img_launcher_mascot),
+                                AsyncDrawableImage(
+                                    resId = R.drawable.img_launcher_mascot,
                                     contentDescription = "小雪学拼音头像",
                                     contentScale = ContentScale.Crop,
+                                    maxDimPx = 192,
                                     modifier = Modifier
                                         .size(52.dp)
                                         .clip(CircleShape)
@@ -240,6 +247,10 @@ fun PinyinApp(
                     NavHost(
                         navController = navController,
                         startDestination = ROUTE_HOME,
+                        enterTransition = { fadeIn(animationSpec = tween(140)) },
+                        exitTransition = { fadeOut(animationSpec = tween(140)) },
+                        popEnterTransition = { fadeIn(animationSpec = tween(140)) },
+                        popExitTransition = { fadeOut(animationSpec = tween(140)) },
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = 1200.dp)
@@ -261,6 +272,8 @@ fun PinyinApp(
                                 onNavigateToQuiz = { navigateTopLevel(ROUTE_QUIZ) },
                                 onOpenParentGuide = { showParentGuide = true },
                                 onPlayCatMeow = { phrase -> viewModel.playCatMeow(phrase) },
+                                onNextEncouragement = { viewModel.nextEncouragement(speakAloud = false) },
+                                onSpeakEncouragement = viewModel::speakCurrentEncouragement,
                                 onOpenTtsInstall = { openInstallTtsData(context, uiState.ttsState) },
                                 onOpenTtsSettings = { openTtsSettings(context) },
                                 onRetryAudio = viewModel::retryAudioInit

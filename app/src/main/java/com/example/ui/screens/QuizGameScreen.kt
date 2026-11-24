@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,12 +32,14 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -50,7 +51,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,21 +63,17 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.LearningStatsEntity
-import androidx.compose.material.icons.rounded.Collections
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.example.model.CatRewardCard
 import com.example.model.PinyinAchievementsCatalog
 import com.example.model.QuizMode
 import com.example.ui.QuizScreenState
+import com.example.ui.components.AsyncDrawableImage
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.CatPuzzleThumbnail
 import com.example.ui.components.CatRewardAlbumDialog
@@ -85,7 +85,6 @@ import com.example.ui.components.StarBadgePill
 import com.example.ui.components.adaptiveCardTint
 import com.example.ui.components.bouncyPressScale
 import com.example.ui.components.isDarkPalette
-import androidx.compose.material.icons.rounded.WorkspacePremium
 import com.example.ui.theme.BerryPlum
 import com.example.ui.theme.BerryPlumContainer
 import com.example.ui.theme.ErrorRose
@@ -205,7 +204,7 @@ private fun QuizModeSelectionView(
             contentPadding = PaddingValues(horizontal = if (isTablet) 28.dp else 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item {
+            item(key = "quiz_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -233,7 +232,7 @@ private fun QuizModeSelectionView(
                 }
             }
 
-            item {
+            item(key = "quiz_stats_row") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -255,7 +254,7 @@ private fun QuizModeSelectionView(
                 }
             }
 
-            item {
+            item(key = "quiz_achievement_banner") {
                 QuizAchievementBannerCard(
                     completedQuizzes = stats.quizzesCompleted,
                     onOpenAchievements = onOpenAchievements
@@ -264,7 +263,10 @@ private fun QuizModeSelectionView(
 
             if (isTablet) {
                 val rows = modeCards.chunked(2)
-                items(rows.size) { idx ->
+                items(
+                    count = rows.size,
+                    key = { idx -> "quiz_row_${rows[idx].first().mode.name}" }
+                ) { idx ->
                     val pair = rows[idx]
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -286,7 +288,10 @@ private fun QuizModeSelectionView(
                     }
                 }
             } else {
-                items(modeCards.size) { idx ->
+                items(
+                    count = modeCards.size,
+                    key = { idx -> modeCards[idx].mode.name }
+                ) { idx ->
                     val style = modeCards[idx]
                     QuizModeCard(
                         mode = style.mode,
@@ -342,22 +347,16 @@ private fun QuizModeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     val tintedContainer = adaptiveCardTint(container, accent, 0.22f)
     Surface(
         modifier = modifier
-            .bouncyPressScale(interactionSource)
             .clip(RoundedCornerShape(28.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
-                onClick = onClick
-            )
+            .clickable(onClick = onClick)
             .testTag("quiz_mode_${mode.name.lowercase()}"),
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.8.dp, accent.copy(alpha = 0.35f)),
-        shadowElevation = 2.dp
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier.padding(18.dp),
@@ -751,10 +750,11 @@ private fun CompletedQuizView(
                     .testTag("quiz_cheer_cat_button"),
                 contentAlignment = Alignment.BottomCenter
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_mascot_cheer),
+                AsyncDrawableImage(
+                    resId = R.drawable.img_mascot_cheer,
                     contentDescription = "点击听小雪欢呼庆祝声",
                     contentScale = ContentScale.Crop,
+                    maxDimPx = 420,
                     modifier = Modifier
                         .size(160.dp)
                         .clip(CircleShape)
@@ -790,7 +790,11 @@ private fun CompletedQuizView(
             }
             Spacer(Modifier.height(14.dp))
             AutoFitSingleLineText(
-                text = if (state.score >= 8) "🐱 喵呜！拼音小达人！" else "🐱 喵~ 表现很棒，继续加油！",
+                text = when {
+                    state.score >= 9 -> "🐱 喵呜！嘉阳太厉害啦！"
+                    state.score >= 6 -> "🐱 很棒哦，小雪为你鼓掌！"
+                    else -> "🐱 喵~ 勇敢完成挑战，继续加油！"
+                },
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
@@ -800,6 +804,18 @@ private fun CompletedQuizView(
             AutoFitSingleLineText(
                 text = "本次答对 ${state.score} / ${state.totalQuestions} 题 · 最高连对 ${state.maxStreak} 题",
                 style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = if (state.score >= 8) {
+                    "小雪会一直陪着嘉阳继续冲刺，力争上游！"
+                } else {
+                    "每一次坚持练习都是了不起的进步，小雪陪你再闯一关！"
+                },
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()

@@ -4,9 +4,11 @@ import com.example.data.PinyinBlender
 import com.example.data.PinyinCurriculum
 import com.example.model.CatRewardsCatalog
 import com.example.model.CustomRewardMeta
+import com.example.model.EncouragementCatalog
 import com.example.model.PinyinAchievementsCatalog
 import com.example.model.PinyinCategory
 import com.example.model.PinyinTone
+import com.example.ui.components.AppBitmapCache
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -98,5 +100,22 @@ class ExampleUnitTest {
         assertEquals(6, PinyinAchievementsCatalog.unlockedBadges(35).size)
         assertEquals(null, PinyinAchievementsCatalog.nextLockedBadge(35))
         assertEquals(1f, PinyinAchievementsCatalog.progressFractionToNext(35))
+    }
+
+    @Test
+    fun encouragementCatalogProvidesNotesAndPraises() {
+        assertEquals(8, EncouragementCatalog.notes.size)
+        assertEquals(EncouragementCatalog.notes.first(), EncouragementCatalog.noteAt(0))
+        assertEquals(EncouragementCatalog.notes.first(), EncouragementCatalog.noteAt(8))
+        assertEquals(EncouragementCatalog.notes.last(), EncouragementCatalog.noteAt(-1))
+        assertTrue(EncouragementCatalog.noteForDay(10).voiceLine.isNotBlank())
+        assertTrue(EncouragementCatalog.tracingPraiseFor(3).contains("+1★"))
+    }
+
+    @Test
+    fun bitmapSampleSizeScalesLargeImages() {
+        assertEquals(1, AppBitmapCache.calculateSampleSize(400, 400, 512))
+        assertEquals(2, AppBitmapCache.calculateSampleSize(1200, 896, 400))
+        assertEquals(4, AppBitmapCache.calculateSampleSize(2048, 2048, 400))
     }
 }

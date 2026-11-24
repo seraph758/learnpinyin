@@ -1,5 +1,7 @@
 package com.example.model
 
+import androidx.compose.runtime.Immutable
+
 enum class PinyinCategory(
     val title: String,
     val badge: String,
@@ -39,6 +41,7 @@ enum class PinyinTone(
     FOURTH(4, "四声降", "4声", "从高到低用力降", "ˋ")
 }
 
+@Immutable
 data class ToneExample(
     val tone: PinyinTone,
     val syllableWithTone: String,
@@ -47,6 +50,7 @@ data class ToneExample(
     val emoji: String
 )
 
+@Immutable
 data class PinyinItem(
     val id: String,
     val symbol: String,
@@ -61,6 +65,7 @@ data class PinyinItem(
     val toneExamples: List<ToneExample>
 )
 
+@Immutable
 data class BlendResult(
     val initial: String,
     val final: String,
@@ -110,6 +115,7 @@ enum class QuizMode(
     )
 }
 
+@Immutable
 data class QuizQuestion(
     val mode: QuizMode,
     val promptText: String,

@@ -1,13 +1,18 @@
 package com.example.model
 
 import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Immutable
 import com.example.R
 
+@Immutable
 sealed interface RewardImageSource {
+    @Immutable
     data class Drawable(@DrawableRes val resId: Int) : RewardImageSource
+    @Immutable
     data class LocalFile(val filePath: String) : RewardImageSource
 }
 
+@Immutable
 data class CatRewardCard(
     val id: String,
     val title: String,
@@ -32,6 +37,7 @@ data class CatRewardCard(
         }
 }
 
+@Immutable
 data class CustomRewardMeta(
     val id: String,
     val title: String,
