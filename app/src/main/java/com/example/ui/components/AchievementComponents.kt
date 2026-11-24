@@ -5,6 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -247,145 +249,143 @@ fun QuizAchievementBannerCard(
     val unlocked = PinyinAchievementsCatalog.unlockedBadges(completedQuizzes)
     val highest = PinyinAchievementsCatalog.currentHighestBadge(completedQuizzes)
     val nextBadge = PinyinAchievementsCatalog.nextLockedBadge(completedQuizzes)
-    val progress = PinyinAchievementsCatalog.progressFractionToNext(completedQuizzes)
+    val progress = PinyinAchievementsCatalog.progressFractionToNext(completedQuizzes).coerceIn(0f, 1f)
     val accent = highest?.let { badgeVisualStyle(it.tier).accent } ?: PrimaryCoral
     val tintBg = highest?.let { adaptiveCardTint(badgeVisualStyle(it.tier).container, accent, 0.22f) }
         ?: adaptiveCardTint(HoneyGoldContainer, HoneyGold, 0.20f)
-    val interactionSource = remember { MutableInteractionSource() }
     val dark = isDarkPalette()
 
-    Surface(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(26.dp))
+            .border(1.8.dp, accent.copy(alpha = 0.40f), RoundedCornerShape(26.dp))
             .clickable(onClick = onOpenAchievements)
+            .padding(16.dp)
             .testTag("quiz_achievement_banner"),
-        shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.8.dp, accent.copy(alpha = 0.40f)),
-        shadowElevation = 0.dp
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .size(44.dp)
+                        .background(tintBg, RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(tintBg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.WorkspacePremium,
-                            contentDescription = "拼音小达人勋章",
-                            tint = accent,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        AutoFitSingleLineText(
-                            text = if (highest != null) {
-                                "🏅 当前勋章：${highest.title}"
-                            } else {
-                                "🏅 拼音小达人勋章馆"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        AutoFitSingleLineText(
-                            text = if (nextBadge != null) {
-                                val remain = (nextBadge.requiredQuizzes - completedQuizzes).coerceAtLeast(1)
-                                "已解锁 ${unlocked.size}/${badges.size} 枚 · 再闯 $remain 关解锁【${nextBadge.title}】"
-                            } else {
-                                "🎉 太厉害了！${badges.size} 枚小达人勋章全部点亮！"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.WorkspacePremium,
+                        contentDescription = "拼音小达人勋章",
+                        tint = accent,
+                        modifier = Modifier.size(26.dp)
+                    )
                 }
-
-                Surface(
-                    shape = CircleShape,
-                    color = tintBg,
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        AutoFitSingleLineText(
-                            text = "勋章墙",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (dark && highest == null) HoneyGold else accent
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = "打开拼音小达人勋章墙",
-                            tint = if (dark && highest == null) HoneyGold else accent,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
+                Column(modifier = Modifier.weight(1f)) {
+                    AutoFitSingleLineText(
+                        text = if (highest != null) {
+                            "🏅 当前勋章：${highest.title}"
+                        } else {
+                            "🏅 拼音小达人勋章馆"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    AutoFitSingleLineText(
+                        text = if (nextBadge != null) {
+                            val remain = (nextBadge.requiredQuizzes - completedQuizzes).coerceAtLeast(1)
+                            "已解锁 ${unlocked.size}/${badges.size} 枚 · 再闯 $remain 关解锁【${nextBadge.title}】"
+                        } else {
+                            "🎉 太厉害了！${badges.size} 枚小达人勋章全部点亮！"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(9.dp)
-                    .clip(CircleShape),
-                color = accent,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                strokeCap = StrokeCap.Round
-            )
-
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .background(tintBg, CircleShape)
+                    .border(1.dp, accent.copy(alpha = 0.35f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                badges.forEach { badge ->
-                    val isBadgeUnlocked = PinyinAchievementsCatalog.isUnlocked(badge, completedQuizzes)
-                    val badgeStyle = badgeVisualStyle(badge.tier)
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("achievement_mini_${badge.id}"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        PinyinBadgeEmblem(
-                            badge = badge,
-                            unlocked = isBadgeUnlocked,
-                            size = 42.dp
-                        )
-                        AutoFitSingleLineText(
-                            text = "${badge.requiredQuizzes}关",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (isBadgeUnlocked) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isBadgeUnlocked) badgeStyle.accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                Text(
+                    text = "勋章墙",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (dark && highest == null) HoneyGold else accent,
+                    maxLines = 1
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = "打开拼音小达人勋章墙",
+                    tint = if (dark && highest == null) HoneyGold else accent,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(9.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            if (progress > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .fillMaxHeight()
+                        .background(accent, CircleShape)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            badges.forEach { badge ->
+                val isBadgeUnlocked = PinyinAchievementsCatalog.isUnlocked(badge, completedQuizzes)
+                val badgeStyle = badgeVisualStyle(badge.tier)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("achievement_mini_${badge.id}"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    PinyinBadgeEmblem(
+                        badge = badge,
+                        unlocked = isBadgeUnlocked,
+                        size = 42.dp
+                    )
+                    Text(
+                        text = "${badge.requiredQuizzes}关",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (isBadgeUnlocked) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isBadgeUnlocked) badgeStyle.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -685,28 +685,24 @@ private fun AchievementBadgeDetailCard(
 ) {
     val unlocked = PinyinAchievementsCatalog.isUnlocked(badge, completedQuizzes)
     val style = badgeVisualStyle(badge.tier)
-    val interactionSource = remember { MutableInteractionSource() }
     val clampedCount = completedQuizzes.coerceIn(0, badge.requiredQuizzes)
     val badgeProgress = clampedCount.toFloat() / badge.requiredQuizzes.toFloat()
 
-    Surface(
+    Row(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(24.dp))
+            .border(
+                width = if (unlocked) 2.dp else 1.4.dp,
+                color = if (unlocked) style.accent.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline,
+                shape = RoundedCornerShape(24.dp)
+            )
             .clickable(enabled = unlocked, onClick = onClick)
+            .padding(14.dp)
             .testTag("achievement_card_${badge.id}"),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = if (unlocked) 2.dp else 1.4.dp,
-            color = if (unlocked) style.accent.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline
-        ),
-        shadowElevation = 0.dp
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
             PinyinBadgeEmblem(
                 badge = badge,
                 unlocked = unlocked,
@@ -762,16 +758,25 @@ private fun AchievementBadgeDetailCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    LinearProgressIndicator(
-                        progress = { badgeProgress },
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(7.dp)
-                            .clip(CircleShape),
-                        color = if (unlocked) style.accent else MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        strokeCap = StrokeCap.Round
-                    )
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        if (badgeProgress > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(badgeProgress.coerceIn(0f, 1f))
+                                    .fillMaxHeight()
+                                    .background(
+                                        if (unlocked) style.accent else MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                                        CircleShape
+                                    )
+                            )
+                        }
+                    }
                     Text(
                         text = "$clampedCount/${badge.requiredQuizzes}关",
                         style = MaterialTheme.typography.labelSmall,
@@ -781,5 +786,4 @@ private fun AchievementBadgeDetailCard(
                 }
             }
         }
-    }
 }

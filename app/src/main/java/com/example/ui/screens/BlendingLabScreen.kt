@@ -1,12 +1,11 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,9 +46,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -70,6 +70,8 @@ import com.example.ui.theme.SecondaryMintContainer
 import com.example.ui.theme.TertiarySky
 import com.example.ui.theme.TertiarySkyContainer
 
+private val BlendCardShape28 = RoundedCornerShape(28.dp)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BlendingLabScreen(
@@ -83,16 +85,17 @@ fun BlendingLabScreen(
     onRandomize: () -> Unit,
     onSelectBatchItem: (BlendResult) -> Unit,
     onSpeakBatch: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    availableWidth: Dp = 400.dp
 ) {
     val validFinals = remember(state.selectedInitial) {
         PinyinBlender.blendableFinals.filterTo(hashSetOf()) { fin ->
             PinyinBlender.checkValidity(state.selectedInitial, fin).first
         }
     }
+    val isTablet = availableWidth >= 740.dp
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isTablet = maxWidth >= 740.dp
+    Box(modifier = modifier.fillMaxSize()) {
 
         if (isTablet) {
             Column(
@@ -207,6 +210,7 @@ fun BlendingLabScreen(
             }
         } else {
             LazyColumn(
+                state = rememberLazyListState(),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -418,17 +422,17 @@ private fun RandomBlendBatchTray(
 
 @Composable
 private fun TrainArtworkCard() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
-        shadowElevation = 0.dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(BlendCardShape28)
+            .border(2.dp, MaterialTheme.colorScheme.outline, BlendCardShape28)
     ) {
         AsyncDrawableImage(
             resId = R.drawable.img_blend_train,
             contentDescription = "小雪列车长拼读小火车插画",
             contentScale = ContentScale.Crop,
-            maxDimPx = 720,
+            maxDimPx = 640,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(142.dp)
@@ -448,13 +452,13 @@ private fun BlendResultCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("blend_result_card"),
-        shape = RoundedCornerShape(28.dp),
+        shape = BlendCardShape28,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = 2.dp,
             color = if (res.isValid) SecondaryMint else PrimaryCoral.copy(alpha = 0.5f)
         ),
-        shadowElevation = 2.dp
+        shadowElevation = 0.dp
     ) {
         Column(
             modifier = Modifier.padding(20.dp),

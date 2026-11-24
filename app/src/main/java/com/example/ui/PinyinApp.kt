@@ -55,7 +55,9 @@ import android.content.Intent
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -73,8 +75,11 @@ import androidx.compose.animation.fadeOut
 import com.example.R
 import com.example.audio.TtsEngineState
 import com.example.data.PinyinCurriculum
+import com.example.model.DailyTaskSessionState
+import com.example.ui.components.AppBitmapCache
 import com.example.ui.components.AsyncDrawableImage
 import com.example.ui.components.CustomGalleryManagerDialog
+import com.example.ui.components.DailyTaskDialog
 import com.example.ui.components.ParentMathGateDialog
 import com.example.ui.components.StarBadgePill
 import com.example.ui.screens.BlendingLabScreen
@@ -83,6 +88,8 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.ParentGuideSheet
 import com.example.ui.screens.PinyinDetailScreen
 import com.example.ui.screens.QuizGameScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 const val ROUTE_HOME = "home"
 const val ROUTE_CARDS = "cards"
@@ -118,6 +125,16 @@ fun PinyinApp(
     val showTopLevelNav = currentRoute in topLevelRouteSet
 
     val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            val res = context.resources
+            AppBitmapCache.decodeSampledResource(res, R.drawable.img_launcher_mascot, 160)
+            AppBitmapCache.decodeSampledResource(res, R.drawable.img_hero_garden, 640)
+            AppBitmapCache.decodeSampledResource(res, R.drawable.img_mascot_cheer, 360)
+            AppBitmapCache.decodeSampledResource(res, R.drawable.img_blend_train, 640)
+        }
+    }
+
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, uiState.ttsState) {
         val observer = LifecycleEventObserver { _, event ->
@@ -145,6 +162,8 @@ fun PinyinApp(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
+        val contentMaxWidth = (if (showTopLevelNav && useRail) (maxWidth - 80.dp).coerceAtLeast(0.dp) else maxWidth)
+            .coerceAtMost(1200.dp)
 
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -197,7 +216,7 @@ fun PinyinApp(
                                     resId = R.drawable.img_launcher_mascot,
                                     contentDescription = "小雪学拼音头像",
                                     contentScale = ContentScale.Crop,
-                                    maxDimPx = 192,
+                                    maxDimPx = 160,
                                     modifier = Modifier
                                         .size(52.dp)
                                         .clip(CircleShape)
@@ -258,6 +277,7 @@ fun PinyinApp(
                         composable(ROUTE_HOME) {
                             HomeScreen(
                                 uiState = uiState,
+                                availableWidth = contentMaxWidth,
                                 onOpenCategory = { category ->
                                     viewModel.setExploreCategoryFilter(category)
                                     navigateTopLevel(ROUTE_CARDS)
@@ -268,6 +288,7 @@ fun PinyinApp(
                                 onSpeakFeatured = { item ->
                                     viewModel.speakPinyinItem(item)
                                 },
+                                onStartDailyTask = viewModel::startDailyTask,
                                 onNavigateToBlend = { navigateTopLevel(ROUTE_BLEND) },
                                 onNavigateToQuiz = { navigateTopLevel(ROUTE_QUIZ) },
                                 onOpenParentGuide = { showParentGuide = true },
@@ -283,6 +304,7 @@ fun PinyinApp(
                         composable(ROUTE_CARDS) {
                             ExploreCardsScreen(
                                 uiState = uiState,
+                                availableWidth = contentMaxWidth,
                                 onSelectFilter = viewModel::setExploreFilter,
                                 onToggleQuickListen = viewModel::toggleQuickListenMode,
                                 onCardTap = { item ->
@@ -326,6 +348,7 @@ fun PinyinApp(
                         composable(ROUTE_BLEND) {
                             BlendingLabScreen(
                                 state = uiState.blendingState,
+                                availableWidth = contentMaxWidth,
                                 onSelectInitial = viewModel::selectBlendInitial,
                                 onSelectFinal = viewModel::selectBlendFinal,
                                 onSelectTone = viewModel::selectBlendTone,
@@ -342,6 +365,7 @@ fun PinyinApp(
                             QuizGameScreen(
                                 quizState = uiState.quizState,
                                 stats = uiState.stats,
+                                availableWidth = contentMaxWidth,
                                 rewardCards = uiState.allRewardCards,
                                 rewardProgressMap = uiState.rewardProgressMap,
                                 onStartQuiz = viewModel::startQuiz,
@@ -399,6 +423,17 @@ fun PinyinApp(
             },
             onDeleteCustomReward = viewModel::deleteCustomReward,
             onDismiss = { showCustomGalleryManager = false }
+        )
+    }
+
+    if (uiState.dailyTaskSession !is DailyTaskSessionState.Idle) {
+        DailyTaskDialog(
+            session = uiState.dailyTaskSession,
+            onReplayAudio = viewModel::replayDailyTaskAudio,
+            onSubmitAnswer = viewModel::submitDailyTaskAnswer,
+            onNextQuestion = viewModel::nextDailyTaskQuestion,
+            onPlayCelebration = viewModel::playCatCelebrationSound,
+            onDismiss = viewModel::dismissDailyTask
         )
     }
 }

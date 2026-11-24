@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,6 +66,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -101,6 +103,10 @@ import com.example.ui.theme.SuccessGreenContainer
 import com.example.ui.theme.TertiarySky
 import com.example.ui.theme.TertiarySkyContainer
 
+private val QuizModeShape28 = RoundedCornerShape(28.dp)
+private val QuizChipShape20 = RoundedCornerShape(20.dp)
+private val QuizIconShape18 = RoundedCornerShape(18.dp)
+
 @Composable
 fun QuizGameScreen(
     quizState: QuizScreenState,
@@ -115,7 +121,8 @@ fun QuizGameScreen(
     onPlayCatMeow: (String) -> Unit,
     onPlayCelebration: () -> Unit,
     onSpeakBadgeCheer: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    availableWidth: Dp = 400.dp
 ) {
     var showCatAlbum by remember { mutableStateOf(false) }
     var showAchievementWall by remember { mutableStateOf(false) }
@@ -124,6 +131,7 @@ fun QuizGameScreen(
         is QuizScreenState.ModeSelection -> {
             QuizModeSelectionView(
                 stats = stats,
+                availableWidth = availableWidth,
                 onStartQuiz = onStartQuiz,
                 onOpenAchievements = { showAchievementWall = true },
                 modifier = modifier
@@ -132,6 +140,7 @@ fun QuizGameScreen(
         is QuizScreenState.Active -> {
             ActiveQuizView(
                 state = quizState,
+                availableWidth = availableWidth,
                 onReplayAudio = onReplayAudio,
                 onSubmitAnswer = onSubmitAnswer,
                 onNextQuestion = onNextQuestion,
@@ -183,125 +192,129 @@ private data class QuizModeStyle(
 @Composable
 private fun QuizModeSelectionView(
     stats: LearningStatsEntity,
+    availableWidth: Dp,
     onStartQuiz: (QuizMode) -> Unit,
     onOpenAchievements: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val modeCards = listOf(
-        QuizModeStyle(QuizMode.LISTEN_PICK, Icons.Rounded.RecordVoiceOver, PrimaryCoral, PrimaryPeachContainer),
-        QuizModeStyle(QuizMode.TONE_HILLS, Icons.Rounded.GraphicEq, SecondaryMint, SecondaryMintContainer),
-        QuizModeStyle(QuizMode.WORD_MATCH, Icons.AutoMirrored.Rounded.MenuBook, BerryPlum, BerryPlumContainer),
-        QuizModeStyle(QuizMode.MNEMONIC_GUESS, Icons.Rounded.AutoAwesome, Color(0xFFD97706), HoneyGoldContainer),
-        QuizModeStyle(QuizMode.BLEND_MATCH, Icons.Rounded.Extension, TertiarySky, TertiarySkyContainer),
-        QuizModeStyle(QuizMode.ODD_ONE_OUT, Icons.Rounded.Category, ErrorRose, ErrorRoseContainer)
-    )
+    val modeCards = remember {
+        listOf(
+            QuizModeStyle(QuizMode.LISTEN_PICK, Icons.Rounded.RecordVoiceOver, PrimaryCoral, PrimaryPeachContainer),
+            QuizModeStyle(QuizMode.TONE_HILLS, Icons.Rounded.GraphicEq, SecondaryMint, SecondaryMintContainer),
+            QuizModeStyle(QuizMode.WORD_MATCH, Icons.AutoMirrored.Rounded.MenuBook, BerryPlum, BerryPlumContainer),
+            QuizModeStyle(QuizMode.MNEMONIC_GUESS, Icons.Rounded.AutoAwesome, Color(0xFFD97706), HoneyGoldContainer),
+            QuizModeStyle(QuizMode.BLEND_MATCH, Icons.Rounded.Extension, TertiarySky, TertiarySkyContainer),
+            QuizModeStyle(QuizMode.ODD_ONE_OUT, Icons.Rounded.Category, ErrorRose, ErrorRoseContainer)
+        )
+    }
+    val isTablet = availableWidth >= 640.dp
+    val listState = rememberLazyListState()
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isTablet = maxWidth >= 640.dp
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = if (isTablet) 28.dp else 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item(key = "quiz_header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+    LazyColumn(
+        state = listState,
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = if (isTablet) 28.dp else 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item(key = "quiz_header", contentType = "header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 10.dp)
-                    ) {
-                        AutoFitSingleLineText(
-                            text = "🎮 趣味闯关",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        AutoFitSingleLineText(
-                            text = "🐾 每次 10 题，赢星星与神秘拼图",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    StarBadgePill(stars = stats.totalStars)
-                }
-            }
-
-            item(key = "quiz_stats_row") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    StatChipCard(
-                        title = "已完成闯关",
-                        value = "${stats.quizzesCompleted} 次",
-                        bg = TertiarySkyContainer,
-                        accent = TertiarySky,
-                        modifier = Modifier.weight(1f)
+                    AutoFitSingleLineText(
+                        text = "🎮 趣味闯关",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    StatChipCard(
-                        title = "最高连胜",
-                        value = "${stats.bestStreak} 连对",
-                        bg = HoneyGoldContainer,
-                        accent = HoneyGold,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            item(key = "quiz_achievement_banner") {
-                QuizAchievementBannerCard(
-                    completedQuizzes = stats.quizzesCompleted,
-                    onOpenAchievements = onOpenAchievements
-                )
-            }
-
-            if (isTablet) {
-                val rows = modeCards.chunked(2)
-                items(
-                    count = rows.size,
-                    key = { idx -> "quiz_row_${rows[idx].first().mode.name}" }
-                ) { idx ->
-                    val pair = rows[idx]
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        pair.forEach { style ->
-                            QuizModeCard(
-                                mode = style.mode,
-                                icon = style.icon,
-                                accent = style.accent,
-                                container = style.container,
-                                onClick = { onStartQuiz(style.mode) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (pair.size == 1) {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-            } else {
-                items(
-                    count = modeCards.size,
-                    key = { idx -> modeCards[idx].mode.name }
-                ) { idx ->
-                    val style = modeCards[idx]
-                    QuizModeCard(
-                        mode = style.mode,
-                        icon = style.icon,
-                        accent = style.accent,
-                        container = style.container,
-                        onClick = { onStartQuiz(style.mode) },
+                    AutoFitSingleLineText(
+                        text = "🐾 每次 10 题，赢星星与神秘拼图",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+                StarBadgePill(stars = stats.totalStars)
+            }
+        }
+
+        item(key = "quiz_stats_row", contentType = "stats") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StatChipCard(
+                    title = "已完成闯关",
+                    value = "${stats.quizzesCompleted} 次",
+                    bg = TertiarySkyContainer,
+                    accent = TertiarySky,
+                    modifier = Modifier.weight(1f)
+                )
+                StatChipCard(
+                    title = "最高连胜",
+                    value = "${stats.bestStreak} 连对",
+                    bg = HoneyGoldContainer,
+                    accent = HoneyGold,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        item(key = "quiz_achievement_banner", contentType = "achievement_banner") {
+            QuizAchievementBannerCard(
+                completedQuizzes = stats.quizzesCompleted,
+                onOpenAchievements = onOpenAchievements
+            )
+        }
+
+        if (isTablet) {
+            val rows = modeCards.chunked(2)
+            items(
+                count = rows.size,
+                key = { idx -> "quiz_row_${rows[idx].first().mode.name}" },
+                contentType = { "quiz_mode_row" }
+            ) { idx ->
+                val pair = rows[idx]
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    pair.forEach { style ->
+                        QuizModeCard(
+                            mode = style.mode,
+                            icon = style.icon,
+                            accent = style.accent,
+                            container = style.container,
+                            onClick = { onStartQuiz(style.mode) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (pair.size == 1) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        } else {
+            items(
+                count = modeCards.size,
+                key = { idx -> modeCards[idx].mode.name },
+                contentType = { "quiz_mode_card" }
+            ) { idx ->
+                val style = modeCards[idx]
+                QuizModeCard(
+                    mode = style.mode,
+                    icon = style.icon,
+                    accent = style.accent,
+                    container = style.container,
+                    onClick = { onStartQuiz(style.mode) },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
@@ -315,26 +328,24 @@ private fun StatChipCard(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = adaptiveCardTint(bg, accent, 0.22f),
-        border = BorderStroke(1.2.dp, accent.copy(alpha = 0.28f))
+    Column(
+        modifier = modifier
+            .background(adaptiveCardTint(bg, accent, 0.22f), QuizChipShape20)
+            .border(1.2.dp, accent.copy(alpha = 0.28f), QuizChipShape20)
+            .padding(14.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            AutoFitSingleLineText(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = accent,
-                modifier = Modifier.fillMaxWidth()
-            )
-            AutoFitSingleLineText(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        AutoFitSingleLineText(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = accent,
+            modifier = Modifier.fillMaxWidth()
+        )
+        AutoFitSingleLineText(
+            text = value,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -348,58 +359,53 @@ private fun QuizModeCard(
     modifier: Modifier = Modifier
 ) {
     val tintedContainer = adaptiveCardTint(container, accent, 0.22f)
-    Surface(
+    Row(
         modifier = modifier
-            .clip(RoundedCornerShape(28.dp))
+            .clip(QuizModeShape28)
+            .background(MaterialTheme.colorScheme.surface, QuizModeShape28)
+            .border(1.8.dp, accent.copy(alpha = 0.35f), QuizModeShape28)
             .clickable(onClick = onClick)
+            .padding(18.dp)
             .testTag("quiz_mode_${mode.name.lowercase()}"),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.8.dp, accent.copy(alpha = 0.35f)),
-        shadowElevation = 0.dp
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        Box(
+            modifier = Modifier
+                .size(58.dp)
+                .background(tintedContainer, QuizIconShape18),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(58.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(tintedContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = mode.title,
-                    tint = accent,
-                    modifier = Modifier.size(30.dp)
+            Icon(
+                imageVector = icon,
+                contentDescription = mode.title,
+                tint = accent,
+                modifier = Modifier.size(30.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.background(tintedContainer, CircleShape)) {
+                Text(
+                    text = mode.badge,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accent,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Surface(shape = CircleShape, color = tintedContainer) {
-                    AutoFitSingleLineText(
-                        text = mode.badge,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accent,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                AutoFitSingleLineText(
-                    text = mode.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                AutoFitSingleLineText(
-                    text = mode.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            Spacer(Modifier.height(4.dp))
+            AutoFitSingleLineText(
+                text = mode.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth()
+            )
+            AutoFitSingleLineText(
+                text = mode.subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -407,6 +413,7 @@ private fun QuizModeCard(
 @Composable
 private fun ActiveQuizView(
     state: QuizScreenState.Active,
+    availableWidth: Dp,
     onReplayAudio: () -> Unit,
     onSubmitAnswer: (Int) -> Unit,
     onNextQuestion: () -> Unit,
@@ -416,9 +423,9 @@ private fun ActiveQuizView(
     val question = state.questions[state.currentIndex]
     val answered = state.selectedOptionIndex != null
     val isCorrect = state.selectedOptionIndex == question.correctIndex
+    val isWideTablet = availableWidth >= 760.dp
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isWideTablet = maxWidth >= 760.dp
+    Box(modifier = modifier.fillMaxSize()) {
 
         Column(
             modifier = Modifier
@@ -754,7 +761,7 @@ private fun CompletedQuizView(
                     resId = R.drawable.img_mascot_cheer,
                     contentDescription = "点击听小雪欢呼庆祝声",
                     contentScale = ContentScale.Crop,
-                    maxDimPx = 420,
+                    maxDimPx = 360,
                     modifier = Modifier
                         .size(160.dp)
                         .clip(CircleShape)

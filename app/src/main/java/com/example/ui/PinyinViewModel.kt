@@ -13,6 +13,7 @@ import com.example.data.InitialsData
 import com.example.data.PinyinBlender
 import com.example.data.PinyinCurriculum
 import com.example.data.PinyinRepository
+import com.example.data.QuizQuestionFactory
 import com.example.data.local.CustomRewardStorage
 import com.example.data.local.LearningStatsEntity
 import com.example.data.local.PinyinProgressEntity
@@ -21,6 +22,9 @@ import com.example.model.BlendResult
 import com.example.model.CatRewardCard
 import com.example.model.CatRewardsCatalog
 import com.example.model.CustomRewardMeta
+import com.example.model.DailyTaskCatalog
+import com.example.model.DailyTaskSessionState
+import com.example.model.DailyTaskStatus
 import com.example.model.EncouragementCatalog
 import com.example.model.EncouragementNote
 import com.example.model.PinyinAchievementsCatalog
@@ -102,7 +106,9 @@ data class PinyinUiState(
     val rewardProgressMap: Map<String, Int> = emptyMap(),
     val masteredCount: Int = 0,
     val masteredByCategory: Map<PinyinCategory, Int> = emptyMap(),
-    val filteredItems: List<PinyinItem> = PinyinCurriculum.allItems
+    val filteredItems: List<PinyinItem> = PinyinCurriculum.allItems,
+    val dailyTaskStatus: DailyTaskStatus = DailyTaskStatus(),
+    val dailyTaskSession: DailyTaskSessionState = DailyTaskSessionState.Idle
 ) {
     fun masteredCountFor(category: PinyinCategory): Int =
         masteredByCategory[category] ?: 0
@@ -119,6 +125,7 @@ class PinyinViewModel(
     private val blendingState = MutableStateFlow(BlendingState())
     private val quizState = MutableStateFlow<QuizScreenState>(QuizScreenState.ModeSelection)
     private val encouragementIndex = MutableStateFlow(dayOfYear % EncouragementCatalog.notes.size)
+    private val dailyTaskSession = MutableStateFlow<DailyTaskSessionState>(DailyTaskSessionState.Idle)
 
     private val dailyFeaturedItem: PinyinItem =
         PinyinCurriculum.allItems[dayOfYear % PinyinCurriculum.allItems.size]
@@ -128,7 +135,8 @@ class PinyinViewModel(
         val quickListen: Boolean,
         val blend: BlendingState,
         val quiz: QuizScreenState,
-        val encIndex: Int
+        val encIndex: Int,
+        val dailySession: DailyTaskSessionState
     )
 
     private val interactionFlow = combine(
@@ -138,7 +146,9 @@ class PinyinViewModel(
         quizState,
         encouragementIndex
     ) { filter, quickListen, blend, quiz, encIdx ->
-        InteractionState(filter, quickListen, blend, quiz, encIdx)
+        InteractionState(filter, quickListen, blend, quiz, encIdx, DailyTaskSessionState.Idle)
+    }.combine(dailyTaskSession) { base, session ->
+        base.copy(dailySession = session)
     }
 
     val uiState: StateFlow<PinyinUiState> = combine(
@@ -180,6 +190,14 @@ class PinyinViewModel(
             ExploreFilter.WHOLE -> FinalsAndWholeData.wholeSyllables
             ExploreFilter.MASTERED -> items.filter { progressMap[it.id]?.isMastered == true }
         }
+        val dailyTaskStatus = DailyTaskCatalog.normalizeForDate(
+            storedDateKey = prefs.dailyTaskDateKey,
+            storedAnsweredCount = prefs.dailyTaskAnsweredCount,
+            storedCorrectCount = prefs.dailyTaskCorrectCount,
+            storedRewardClaimed = prefs.dailyTaskRewardClaimed,
+            totalRedFlowers = prefs.totalRedFlowers,
+            streakDays = prefs.dailyTaskStreakDays
+        )
         PinyinUiState(
             allItems = items,
             progressMap = progressMap,
@@ -200,7 +218,9 @@ class PinyinViewModel(
                 PinyinCategory.FINALS to masteredFin,
                 PinyinCategory.WHOLE_SYLLABLES to masteredWhole
             ),
-            filteredItems = filtered
+            filteredItems = filtered,
+            dailyTaskStatus = dailyTaskStatus,
+            dailyTaskSession = interaction.dailySession
         )
     }.stateIn(
         scope = viewModelScope,
@@ -618,194 +638,115 @@ class PinyinViewModel(
         viewModelScope.launch { repository.resetAllProgress() }
     }
 
-    fun generateQuizQuestions(mode: QuizMode, count: Int = QUESTIONS_PER_ROUND): List<QuizQuestion> {
-        val all = repository.allItems
-        return when (mode) {
-            QuizMode.LISTEN_PICK -> {
-                val pool = all.shuffled().take(count)
-                pool.map { target ->
-                    val distractors = all.filter { it.id != target.id }.shuffled().take(3)
-                    val optionsList = (distractors + target).shuffled()
-                    val correctIdx = optionsList.indexOf(target)
-                    QuizQuestion(
-                        mode = mode,
-                        promptText = "仔细听一听，下面哪一个是它的拼音？",
-                        spokenText = target.spokenSyllable,
-                        toneForChime = null,
-                        emojiHint = target.emoji,
-                        options = optionsList.map { it.symbol },
-                        correctIndex = correctIdx,
-                        explanation = "${target.symbol} — ${target.mnemonic}"
-                    )
-                }
-            }
-            QuizMode.TONE_HILLS -> {
-                val pool = all.filter { it.toneExamples.size == 4 }.shuffled().take(count)
-                pool.map { item ->
-                    val targetTone = PinyinTone.entries.random()
-                    val example = item.toneExamples.first { it.tone == targetTone }
-                    val optionsList = item.toneExamples.map { "${it.syllableWithTone} (${it.tone.shortTitle})" }
-                    val correctIdx = item.toneExamples.indexOfFirst { it.tone == targetTone }
-                    QuizQuestion(
-                        mode = mode,
-                        promptText = "听听“${example.sampleWord}”的声调，选对小山坡！",
-                        spokenText = example.sampleChar,
-                        toneForChime = targetTone,
-                        emojiHint = example.emoji,
-                        options = optionsList,
-                        correctIndex = correctIdx,
-                        explanation = "${example.syllableWithTone} 是${targetTone.title}（${targetTone.pitchRule}）：${example.sampleWord}"
-                    )
-                }
-            }
-            QuizMode.WORD_MATCH -> {
-                val candidates = all.flatMap { item ->
-                    item.toneExamples.map { ex -> item to ex }
-                }.shuffled().take(count)
-                candidates.map { (targetItem, targetEx) ->
-                    val otherExs = all.filter { it.id != targetItem.id }
-                        .shuffled()
-                        .take(3)
-                        .map { it.toneExamples.random().syllableWithTone }
-                    val combined = (otherExs + targetEx.syllableWithTone).shuffled()
-                    val correctIdx = combined.indexOf(targetEx.syllableWithTone)
-                    QuizQuestion(
-                        mode = mode,
-                        promptText = "“${targetEx.sampleWord}”里的“${targetEx.sampleChar}”怎么拼？",
-                        spokenText = targetEx.sampleWord,
-                        toneForChime = targetEx.tone,
-                        emojiHint = targetEx.emoji,
-                        options = combined,
-                        correctIndex = correctIdx,
-                        explanation = "${targetEx.sampleChar}（${targetEx.sampleWord}）的拼音是 ${targetEx.syllableWithTone}"
-                    )
-                }
-            }
-            QuizMode.MNEMONIC_GUESS -> {
-                val confusables = mapOf(
-                    "b" to listOf("p", "d", "q"),
-                    "p" to listOf("b", "q", "d"),
-                    "d" to listOf("b", "p", "t"),
-                    "q" to listOf("p", "b", "d"),
-                    "m" to listOf("n", "w", "h"),
-                    "n" to listOf("m", "l", "h"),
-                    "f" to listOf("t", "l", "j"),
-                    "t" to listOf("f", "d", "l"),
-                    "z" to listOf("zh", "c", "s"),
-                    "zh" to listOf("z", "ch", "sh"),
-                    "c" to listOf("ch", "z", "s"),
-                    "ch" to listOf("c", "zh", "sh"),
-                    "s" to listOf("sh", "c", "z"),
-                    "sh" to listOf("s", "ch", "zh"),
-                    "ei" to listOf("ie", "ai", "ui"),
-                    "ie" to listOf("ei", "üe", "er"),
-                    "ui" to listOf("iu", "ei", "ai"),
-                    "iu" to listOf("ui", "ou", "ao"),
-                    "un" to listOf("ün", "en", "in"),
-                    "ün" to listOf("un", "in", "an"),
-                    "an" to listOf("ang", "en", "in"),
-                    "ang" to listOf("an", "eng", "ong"),
-                    "en" to listOf("eng", "an", "in"),
-                    "eng" to listOf("en", "ang", "ing"),
-                    "in" to listOf("ing", "en", "un"),
-                    "ing" to listOf("in", "eng", "ong")
-                )
-                val pool = all.shuffled().take(count)
-                pool.map { target ->
-                    val maskedMnemonic = target.mnemonic.replace(target.symbol, "___")
-                    val preferred = confusables[target.symbol].orEmpty()
-                        .filter { it != target.symbol }
-                        .take(3)
-                    val remainingNeeded = 3 - preferred.size
-                    val extra = all.filter { it.symbol != target.symbol && it.symbol !in preferred }
-                        .shuffled()
-                        .take(remainingNeeded)
-                        .map { it.symbol }
-                    val optionsList = (preferred + extra + target.symbol).distinct().take(4).let { list ->
-                        if (target.symbol in list) list.shuffled() else (list.take(3) + target.symbol).shuffled()
-                    }
-                    QuizQuestion(
-                        mode = mode,
-                        promptText = "口诀猜一猜：“$maskedMnemonic”",
-                        spokenText = target.sampleWord,
-                        toneForChime = null,
-                        emojiHint = target.emoji,
-                        options = optionsList,
-                        correctIndex = optionsList.indexOf(target.symbol),
-                        explanation = "${target.symbol}：${target.mnemonic}（${target.sampleWord}）"
-                    )
-                }
-            }
-            QuizMode.BLEND_MATCH -> {
-                val blendPool = mutableListOf<Triple<String, String, PinyinTone>>()
-                for (init in PinyinBlender.blendableInitials) {
-                    for (fin in PinyinBlender.blendableFinals) {
-                        val res = PinyinBlender.blend(init, fin, PinyinTone.FIRST)
-                        if (res.isValid && res.sampleWord != "标准拼读音节") {
-                            blendPool.add(Triple(init, fin, PinyinTone.entries.random()))
-                        }
-                    }
-                }
-                val chosen = blendPool.shuffled().take(count)
-                chosen.map { (init, fin, tone) ->
-                    val res = PinyinBlender.blend(init, fin, tone)
-                    val askInitial = (0..1).random() == 0
-                    if (askInitial) {
-                        val distractors = PinyinBlender.blendableInitials
-                            .filter { it != init }
-                            .shuffled()
-                            .take(3)
-                        val optionsList = (distractors + init).shuffled()
-                        QuizQuestion(
-                            mode = mode,
-                            promptText = "拼读积木：___ + $fin → ${res.sampleChar}（${res.sampleWord} · ${tone.shortTitle}）",
-                            spokenText = res.sampleWord,
-                            toneForChime = tone,
-                            emojiHint = res.emoji,
-                            options = optionsList,
-                            correctIndex = optionsList.indexOf(init),
-                            explanation = "$init + $fin → ${res.syllableWithTone}（${res.sampleWord}）"
-                        )
-                    } else {
-                        val distractors = PinyinBlender.blendableFinals
-                            .filter { it != fin }
-                            .shuffled()
-                            .take(3)
-                        val optionsList = (distractors + fin).shuffled()
-                        QuizQuestion(
-                            mode = mode,
-                            promptText = "拼读积木：$init + ___ → ${res.sampleChar}（${res.sampleWord} · ${tone.shortTitle}）",
-                            spokenText = res.sampleWord,
-                            toneForChime = tone,
-                            emojiHint = res.emoji,
-                            options = optionsList,
-                            correctIndex = optionsList.indexOf(fin),
-                            explanation = "$init + $fin → ${res.syllableWithTone}（${res.sampleWord}）"
-                        )
-                    }
-                }
-            }
-            QuizMode.ODD_ONE_OUT -> {
-                val categories = PinyinCategory.entries
-                (0 until count).map { idx ->
-                    val majorityCat = categories[idx % categories.size]
-                    val minorityCat = categories.filter { it != majorityCat }.random()
-                    val majorityItems = all.filter { it.category == majorityCat }.shuffled().take(3)
-                    val oddItem = all.filter { it.category == minorityCat }.random()
-                    val combined = (majorityItems + oddItem).shuffled()
-                    QuizQuestion(
-                        mode = mode,
-                        promptText = "下面 4 个拼音里，哪一个不是【${majorityCat.badge}】家族的？",
-                        spokenText = "找出不是${majorityCat.badge}的拼音",
-                        toneForChime = null,
-                        emojiHint = "🔍",
-                        options = combined.map { it.symbol },
-                        correctIndex = combined.indexOf(oddItem),
-                        explanation = "${oddItem.symbol} 属于【${minorityCat.badge}】（${minorityCat.title}），另外三个都是【${majorityCat.badge}】！"
-                    )
-                }
+    fun startDailyTask() {
+        val status = uiState.value.dailyTaskStatus
+        val isReplay = status.isCompletedToday
+        val remaining = if (isReplay) DailyTaskCatalog.QUESTIONS_PER_DAY else status.remainingCount.coerceAtLeast(1)
+        val questions = QuizQuestionFactory.generateDailyMixedQuestions(
+            allItems = repository.allItems,
+            count = remaining
+        )
+        val startCorrect = if (isReplay) 0 else status.correctCount
+        dailyTaskSession.value = DailyTaskSessionState.Active(
+            questions = questions,
+            currentIndex = 0,
+            selectedOptionIndex = null,
+            correctCount = startCorrect,
+            isPracticeReplay = isReplay
+        )
+        questions.firstOrNull()?.let { speakQuizPrompt(it) }
+    }
+
+    fun replayDailyTaskAudio() {
+        val active = dailyTaskSession.value as? DailyTaskSessionState.Active ?: return
+        val q = active.questions.getOrNull(active.currentIndex) ?: return
+        speakQuizPrompt(q)
+    }
+
+    fun submitDailyTaskAnswer(optionIndex: Int) {
+        val active = dailyTaskSession.value as? DailyTaskSessionState.Active ?: return
+        if (active.selectedOptionIndex != null) return
+        val question = active.questions[active.currentIndex]
+        val isCorrect = optionIndex == question.correctIndex
+        if (isCorrect) {
+            audioEngine.playSuccessChime()
+        } else {
+            audioEngine.playGentleTryAgain()
+        }
+        val newCorrect = if (isCorrect) active.correctCount + 1 else active.correctCount
+        dailyTaskSession.value = active.copy(
+            selectedOptionIndex = optionIndex,
+            correctCount = newCorrect
+        )
+        if (!active.isPracticeReplay) {
+            val todayKey = DailyTaskCatalog.currentDateKey()
+            viewModelScope.launch {
+                repository.recordDailyTaskAnswer(todayKey, isCorrect)
             }
         }
+    }
+
+    fun nextDailyTaskQuestion() {
+        val active = dailyTaskSession.value as? DailyTaskSessionState.Active ?: return
+        val nextIdx = active.currentIndex + 1
+        if (nextIdx >= active.questions.size) {
+            val status = uiState.value.dailyTaskStatus
+            val totalDayQuestions = DailyTaskCatalog.QUESTIONS_PER_DAY
+            val alreadyClaimed = active.isPracticeReplay || status.rewardClaimed
+            val finalCorrect = active.correctCount.coerceIn(0, totalDayQuestions)
+            val earnedFlowers = if (alreadyClaimed) {
+                0
+            } else {
+                DailyTaskCatalog.flowerRewardForScore(finalCorrect, totalDayQuestions)
+            }
+            val earnedStars = if (alreadyClaimed) {
+                0
+            } else {
+                DailyTaskCatalog.starRewardForScore(finalCorrect, totalDayQuestions)
+            }
+            val projectedTotalFlowers = status.totalRedFlowers + earnedFlowers
+            val projectedStreak = if (alreadyClaimed) status.streakDays else status.streakDays + 1
+
+            dailyTaskSession.value = DailyTaskSessionState.Completed(
+                correctCount = finalCorrect,
+                totalQuestions = totalDayQuestions,
+                earnedFlowers = earnedFlowers,
+                earnedStars = earnedStars,
+                totalRedFlowers = projectedTotalFlowers,
+                streakDays = projectedStreak,
+                alreadyClaimedBefore = alreadyClaimed
+            )
+            audioEngine.playHappyCatCelebration(playVoice = true)
+            if (!alreadyClaimed) {
+                val todayKey = DailyTaskCatalog.currentDateKey()
+                viewModelScope.launch {
+                    repository.completeDailyTaskAndClaimFlowers(
+                        dateKey = todayKey,
+                        correctCount = finalCorrect,
+                        earnedFlowers = earnedFlowers,
+                        earnedStars = earnedStars
+                    )
+                }
+            }
+        } else {
+            dailyTaskSession.value = active.copy(
+                currentIndex = nextIdx,
+                selectedOptionIndex = null
+            )
+            speakQuizPrompt(active.questions[nextIdx])
+        }
+    }
+
+    fun dismissDailyTask() {
+        dailyTaskSession.value = DailyTaskSessionState.Idle
+    }
+
+    fun generateQuizQuestions(mode: QuizMode, count: Int = QUESTIONS_PER_ROUND): List<QuizQuestion> {
+        return QuizQuestionFactory.generateQuestions(
+            allItems = repository.allItems,
+            mode = mode,
+            count = count
+        )
     }
 
     class Factory(

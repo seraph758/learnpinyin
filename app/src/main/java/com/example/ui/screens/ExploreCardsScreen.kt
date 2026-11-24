@@ -1,14 +1,10 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,7 +30,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -45,12 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -68,6 +64,9 @@ import com.example.ui.theme.FredokaFontFamily
 import com.example.ui.theme.PrimaryCoral
 import com.example.ui.theme.SecondaryMint
 
+private val ExploreGridCardShape = RoundedCornerShape(26.dp)
+private val ExploreBadgeShape = RoundedCornerShape(16.dp)
+
 @Composable
 fun ExploreCardsScreen(
     uiState: PinyinUiState,
@@ -79,18 +78,19 @@ fun ExploreCardsScreen(
     onToggleMastered: (String) -> Unit,
     onCompleteTracing: (String) -> Unit,
     modifier: Modifier = Modifier,
+    availableWidth: Dp = 400.dp,
     onTracingRejected: () -> Unit = {}
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val useSplitPane = maxWidth >= 800.dp
-        val items = uiState.filteredItems
-        var selectedDetailId by remember {
-            mutableStateOf(uiState.allItems.firstOrNull()?.id)
-        }
-        val activeDetailItem = items.firstOrNull { it.id == selectedDetailId }
-            ?: items.firstOrNull()
-            ?: uiState.allItems.first()
+    val useSplitPane = availableWidth >= 800.dp
+    val items = uiState.filteredItems
+    var selectedDetailId by remember {
+        mutableStateOf(uiState.allItems.firstOrNull()?.id)
+    }
+    val activeDetailItem = items.firstOrNull { it.id == selectedDetailId }
+        ?: items.firstOrNull()
+        ?: uiState.allItems.first()
 
+    Box(modifier = modifier.fillMaxSize()) {
         if (useSplitPane) {
             Row(modifier = Modifier.fillMaxSize()) {
                 // Left Master List Pane
@@ -289,14 +289,20 @@ private fun ExploreGridContent(
             }
         }
     } else {
+        val gridState = rememberLazyGridState()
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Adaptive(minSize = 104.dp),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            items(items, key = { it.id }) { item ->
+            items(
+                items = items,
+                key = { it.id },
+                contentType = { "pinyin_grid_card" }
+            ) { item ->
                 val isMastered = progressMap[item.id]?.isMastered == true
                 val isSelected = showSelectedHighlight && item.id == selectedId
                 PinyinGridCard(
@@ -319,78 +325,77 @@ private fun PinyinGridCard(
 ) {
     val accent = categoryAccentColor(item.category)
     val softBg = adaptiveCardTint(categoryContainerColor(item.category), accent, 0.22f)
+    val cardColor = if (isSelected) softBg else MaterialTheme.colorScheme.surface
+    val borderWidth = when {
+        isSelected -> 2.5.dp
+        isMastered -> 2.dp
+        else -> 1.6.dp
+    }
+    val borderColor = when {
+        isSelected -> accent
+        isMastered -> SecondaryMint
+        else -> accent.copy(alpha = 0.28f)
+    }
 
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(120.dp)
-            .clip(RoundedCornerShape(26.dp))
+            .clip(ExploreGridCardShape)
+            .background(cardColor, ExploreGridCardShape)
+            .border(borderWidth, borderColor, ExploreGridCardShape)
             .clickable(onClick = onClick)
-            .testTag("pinyin_card_${item.id}"),
-        shape = RoundedCornerShape(26.dp),
-        color = if (isSelected) softBg else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = when {
-                isSelected -> 2.5.dp
-                isMastered -> 2.dp
-                else -> 1.6.dp
-            },
-            color = when {
-                isSelected -> accent
-                isMastered -> SecondaryMint
-                else -> accent.copy(alpha = 0.28f)
-            }
-        ),
-        shadowElevation = 0.dp
+            .padding(10.dp)
+            .testTag("pinyin_card_${item.id}")
     ) {
-        Box(modifier = Modifier.fillMaxSize().padding(10.dp)) {
-            if (isMastered) {
-                Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = "已掌握",
-                    tint = SecondaryMint,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(18.dp)
-                )
-            }
-            Text(
-                text = item.emoji,
-                fontSize = 16.sp,
-                modifier = Modifier.align(Alignment.TopStart)
-            )
-            Column(
+        if (isMastered) {
+            Icon(
+                imageVector = Icons.Rounded.CheckCircle,
+                contentDescription = "已掌握",
+                tint = SecondaryMint,
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .align(Alignment.TopEnd)
+                    .size(18.dp)
+            )
+        }
+        Text(
+            text = item.emoji,
+            fontSize = 16.sp,
+            modifier = Modifier.align(Alignment.TopStart)
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .background(softBg, ExploreBadgeShape)
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(softBg)
-                        .padding(horizontal = 12.dp, vertical = 2.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = item.symbol,
-                        fontFamily = FredokaFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = if (item.symbol.length >= 3) 26.sp else 32.sp,
-                        color = accent,
-                        maxLines = 1
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                AutoFitSingleLineText(
-                    text = item.sampleWord,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                Text(
+                    text = item.symbol,
+                    fontFamily = FredokaFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (item.symbol.length >= 3) 26.sp else 32.sp,
+                    color = accent,
+                    maxLines = 1
                 )
             }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = item.sampleWord,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

@@ -195,14 +195,21 @@ fun AsyncDrawableImage(
     maxDimPx: Int = 512,
     placeholderColor: Color = PrimaryPeachContainer.copy(alpha = 0.45f)
 ) {
-    val context = LocalContext.current
     val cacheKey = "res_${resId}_$maxDimPx"
-    val cachedImmediately = remember(cacheKey) { AppBitmapCache.get(cacheKey) }
-    val bitmap by produceState<ImageBitmap?>(initialValue = cachedImmediately, cacheKey) {
-        if (value == null) {
-            value = withContext(Dispatchers.IO) {
-                AppBitmapCache.decodeSampledResource(context.resources, resId, maxDimPx)
-            }
+    val cached = remember(cacheKey) { AppBitmapCache.get(cacheKey) }
+    if (cached != null) {
+        Image(
+            bitmap = cached,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = modifier
+        )
+        return
+    }
+    val context = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, cacheKey) {
+        value = withContext(Dispatchers.IO) {
+            AppBitmapCache.decodeSampledResource(context.resources, resId, maxDimPx)
         }
     }
     val loaded = bitmap
@@ -219,8 +226,9 @@ fun AsyncDrawableImage(
 }
 
 /**
- * High-performance single-line auto-fitting text without BoxWithConstraints subcomposition.
- * Renders immediately on frame 1 when text fits, and shrinks cleanly in one shot if it overflows.
+ * Single-line auto-fitting text without BoxWithConstraints subcomposition.
+ * Uses TextOverflow.Clip while shrinking so Android does not mask overflow before measurement,
+ * then computes the exact target font size in one shot.
  */
 @Composable
 fun AutoFitSingleLineText(
@@ -230,15 +238,17 @@ fun AutoFitSingleLineText(
     color: Color = Color.Unspecified,
     fontWeight: FontWeight? = null,
     textAlign: TextAlign = TextAlign.Start,
-    minFontSize: TextUnit = 10.sp
+    minFontSize: TextUnit = 9.sp
 ) {
     val resolvedColor = if (color != Color.Unspecified) color else LocalContentColor.current
-    val baseStyle = style.merge(
-        TextStyle(
-            color = resolvedColor,
-            fontWeight = fontWeight ?: style.fontWeight
+    val baseStyle = remember(style, resolvedColor, fontWeight) {
+        style.merge(
+            TextStyle(
+                color = resolvedColor,
+                fontWeight = fontWeight ?: style.fontWeight
+            )
         )
-    )
+    }
     val baseFontSp = if (baseStyle.fontSize != TextUnit.Unspecified) baseStyle.fontSize.value else 14f
     val minFontSp = minOf(baseFontSp, minFontSize.value)
     var fittedSp by remember(text, baseFontSp, minFontSp) { mutableFloatStateOf(baseFontSp) }
@@ -254,6 +264,7 @@ fun AutoFitSingleLineText(
         TextAlign.End -> Alignment.CenterEnd
         else -> Alignment.CenterStart
     }
+    val atMinSize = fittedSp <= minFontSp + 0.05f
 
     Box(
         modifier = modifier,
@@ -268,13 +279,17 @@ fun AutoFitSingleLineText(
             textAlign = textAlign,
             maxLines = 1,
             softWrap = false,
-            overflow = TextOverflow.Ellipsis,
+            overflow = if (atMinSize) TextOverflow.Ellipsis else TextOverflow.Clip,
             onTextLayout = { layoutResult ->
-                if (layoutResult.didOverflowWidth && fittedSp > minFontSp) {
+                val hasOverflow = layoutResult.didOverflowWidth || layoutResult.isLineEllipsized(0)
+                if (hasOverflow && fittedSp > minFontSp) {
                     val availablePx = layoutResult.size.width.toFloat()
-                    val intrinsicPx = layoutResult.multiParagraph.maxIntrinsicWidth
+                    val intrinsicPx = maxOf(
+                        layoutResult.multiParagraph.maxIntrinsicWidth,
+                        layoutResult.multiParagraph.width
+                    )
                     val nextSp = if (availablePx > 0f && intrinsicPx > availablePx) {
-                        (fittedSp * (availablePx / intrinsicPx) * 0.96f)
+                        (fittedSp * (availablePx / intrinsicPx) * 0.94f)
                             .coerceAtMost(fittedSp - 0.5f)
                             .coerceAtLeast(minFontSp)
                     } else {
@@ -307,30 +322,26 @@ fun StarBadgePill(
     stars: Int,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = HoneyGoldContainer,
-        border = BorderStroke(1.8.dp, HoneyGold.copy(alpha = 0.65f))
+    Row(
+        modifier = modifier
+            .background(HoneyGoldContainer, CircleShape)
+            .border(1.5.dp, HoneyGold.copy(alpha = 0.65f), CircleShape)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Star,
-                contentDescription = "星星数量",
-                tint = HoneyGold,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = "$stars",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF78350F)
-            )
-        }
+        Icon(
+            imageVector = Icons.Rounded.Star,
+            contentDescription = "星星数量",
+            tint = HoneyGold,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = "$stars",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF78350F)
+        )
     }
 }
 

@@ -95,6 +95,27 @@ class PinyinRepository(
         }
     }
 
+    suspend fun recordDailyTaskAnswer(dateKey: String, isCorrect: Boolean) {
+        preferencesRepository.recordDailyTaskAnswer(dateKey, isCorrect)
+    }
+
+    suspend fun completeDailyTaskAndClaimFlowers(
+        dateKey: String,
+        correctCount: Int,
+        earnedFlowers: Int,
+        earnedStars: Int
+    ): Boolean {
+        val claimed = preferencesRepository.claimDailyTaskReward(
+            dateKey = dateKey,
+            correctCount = correctCount,
+            earnedFlowers = earnedFlowers
+        )
+        if (claimed && earnedStars > 0) {
+            addStars(earnedStars)
+        }
+        return claimed
+    }
+
     suspend fun resetAllProgress() {
         dao.clearAllProgress()
         dao.clearStats()

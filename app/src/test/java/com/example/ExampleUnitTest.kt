@@ -2,8 +2,10 @@ package com.example
 
 import com.example.data.PinyinBlender
 import com.example.data.PinyinCurriculum
+import com.example.data.QuizQuestionFactory
 import com.example.model.CatRewardsCatalog
 import com.example.model.CustomRewardMeta
+import com.example.model.DailyTaskCatalog
 import com.example.model.EncouragementCatalog
 import com.example.model.PinyinAchievementsCatalog
 import com.example.model.PinyinCategory
@@ -117,5 +119,57 @@ class ExampleUnitTest {
         assertEquals(1, AppBitmapCache.calculateSampleSize(400, 400, 512))
         assertEquals(2, AppBitmapCache.calculateSampleSize(1200, 896, 400))
         assertEquals(4, AppBitmapCache.calculateSampleSize(2048, 2048, 400))
+    }
+
+    @Test
+    fun dailyTaskCatalogNormalizesDateAndComputesRedFlowers() {
+        val sameDay = DailyTaskCatalog.normalizeForDate(
+            storedDateKey = "2026-11-24",
+            storedAnsweredCount = 3,
+            storedCorrectCount = 2,
+            storedRewardClaimed = false,
+            totalRedFlowers = 7,
+            streakDays = 4,
+            todayKey = "2026-11-24"
+        )
+        assertEquals(3, sameDay.answeredCount)
+        assertEquals(2, sameDay.remainingCount)
+        assertFalse(sameDay.isCompletedToday)
+        assertEquals(7, sameDay.totalRedFlowers)
+        assertEquals(4, sameDay.streakDays)
+
+        val nextDay = DailyTaskCatalog.normalizeForDate(
+            storedDateKey = "2026-11-24",
+            storedAnsweredCount = 5,
+            storedCorrectCount = 5,
+            storedRewardClaimed = true,
+            totalRedFlowers = 10,
+            streakDays = 5,
+            todayKey = "2026-11-25"
+        )
+        assertEquals(0, nextDay.answeredCount)
+        assertEquals(0, nextDay.correctCount)
+        assertEquals(5, nextDay.remainingCount)
+        assertFalse(nextDay.isCompletedToday)
+        assertEquals(10, nextDay.totalRedFlowers)
+        assertEquals(5, nextDay.streakDays)
+
+        assertEquals(2, DailyTaskCatalog.flowerRewardForScore(3, 5))
+        assertEquals(3, DailyTaskCatalog.flowerRewardForScore(5, 5))
+        assertEquals(4, DailyTaskCatalog.starRewardForScore(5, 5))
+    }
+
+    @Test
+    fun dailyMixedQuestionsGenerateFiveValidQuestions() {
+        val questions = QuizQuestionFactory.generateDailyMixedQuestions(
+            allItems = PinyinCurriculum.allItems,
+            count = DailyTaskCatalog.QUESTIONS_PER_DAY
+        )
+        assertEquals(5, questions.size)
+        questions.forEach { q ->
+            assertEquals(4, q.options.size)
+            assertTrue(q.correctIndex in 0 until 4)
+            assertTrue(q.promptText.isNotBlank())
+        }
     }
 }
