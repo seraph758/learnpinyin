@@ -74,19 +74,86 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Build Debug APK
+      - name: Configure release keystore
+        id: release_keystore
         shell: bash
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_B64" ] && [ -n "$RELEASE_STORE_PASS" ] && [ -n "$RELEASE_KEY_PASS" ]; then
+            printf '%s' "$RELEASE_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > my-upload-key.jks
+            echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/my-upload-key.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$RELEASE_STORE_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$RELEASE_KEY_PASS" >> "$GITHUB_ENV"
+            echo "generated=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::RELEASE_KEYSTORE_BASE64/RELEASE_STORE_PASSWORD/RELEASE_KEY_PASSWORD not configured; generating a release keystore and exporting it to artifact XiaoXuePinyin-Release-Keystore-For-Secrets so you can save it to GitHub Secrets."
+            EPHEMERAL_PASS="$(openssl rand -hex 16)"
+            echo "::add-mask::$EPHEMERAL_PASS"
+            keytool -genkeypair -noprompt \
+              -keystore my-upload-key.jks \
+              -storepass "$EPHEMERAL_PASS" \
+              -alias upload \
+              -keypass "$EPHEMERAL_PASS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=XiaoXuePinyin,O=Personal,C=CN"
+            echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/my-upload-key.jks" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$EPHEMERAL_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$EPHEMERAL_PASS" >> "$GITHUB_ENV"
+            echo "generated=true" >> "$GITHUB_OUTPUT"
 
-      - name: Prepare APK for download
+            mkdir -p release-keystore-export
+            cp my-upload-key.jks release-keystore-export/my-upload-key.jks
+            base64 -w 0 my-upload-key.jks > release-keystore-export/RELEASE_KEYSTORE_BASE64.txt
+            {
+              echo "请在 GitHub 仓库 Settings -> Secrets and variables -> Actions -> New repository secret 中添加以下 3 个 Secret："
+              echo ""
+              echo "1. Name: RELEASE_KEYSTORE_BASE64"
+              echo "   Value: 请复制同目录下 RELEASE_KEYSTORE_BASE64.txt 中的全部内容（单行 Base64）"
+              echo ""
+              echo "2. Name: RELEASE_STORE_PASSWORD"
+              echo "   Value: $EPHEMERAL_PASS"
+              echo ""
+              echo "3. Name: RELEASE_KEY_PASSWORD"
+              echo "   Value: $EPHEMERAL_PASS"
+              echo ""
+              echo "备注：keyAlias 已固定为 upload。添加好以上 3 个 Secret 后，建议在 Actions 运行页面删除该密钥 Artifact；后续所有版本都会自动沿用这份签名，支持保留数据直接覆盖安装。"
+            } > release-keystore-export/README_SECRETS.txt
+          fi
+
+      - name: Build Release & Debug APKs
+        shell: bash
+        run: gradle :app:assembleRelease :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Prepare APKs for download
         shell: bash
         run: |
-          mkdir -p release-apk
-          cp app/build/outputs/apk/debug/app-debug.apk release-apk/XiaoXuePinyin-debug.apk
+          mkdir -p release-apk debug-apk
+          cp app/build/outputs/apk/release/app-release.apk release-apk/XiaoXuePinyin-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk debug-apk/XiaoXuePinyin-debug.apk
 
-      - name: Upload APK artifact
+      - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: XiaoXuePinyin-APK
-          path: release-apk/XiaoXuePinyin-debug.apk
+          name: XiaoXuePinyin-Release-APK
+          path: release-apk/XiaoXuePinyin-release.apk
           retention-days: 30
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XiaoXuePinyin-Debug-APK
+          path: debug-apk/XiaoXuePinyin-debug.apk
+          retention-days: 30
+
+      - name: Upload generated Release Keystore for GitHub Secrets
+        if: steps.release_keystore.outputs.generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: XiaoXuePinyin-Release-Keystore-For-Secrets
+          path: release-keystore-export/
+          retention-days: 7
