@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.LearningStatsEntity
+import com.example.data.local.WrongPinyinEntity
 import com.example.model.CatRewardCard
 import com.example.model.PinyinAchievementsCatalog
 import com.example.model.QuizMode
@@ -82,8 +84,11 @@ import com.example.ui.components.CatRewardAlbumDialog
 import com.example.ui.components.NewlyUnlockedBadgesCard
 import com.example.ui.components.PinyinAchievementWallDialog
 import com.example.ui.components.QuizAchievementBannerCard
+import com.example.ui.components.SessionMistakesSummaryCard
 import com.example.ui.components.SoundButton
 import com.example.ui.components.StarBadgePill
+import com.example.ui.components.WrongPinyinBannerCard
+import com.example.ui.components.WrongPinyinNotebookDialog
 import com.example.ui.components.adaptiveCardTint
 import com.example.ui.components.bouncyPressScale
 import com.example.ui.components.isDarkPalette
@@ -113,7 +118,13 @@ fun QuizGameScreen(
     stats: LearningStatsEntity,
     rewardCards: List<CatRewardCard>,
     rewardProgressMap: Map<String, Int>,
+    wrongPinyinRecords: List<WrongPinyinEntity> = emptyList(),
     onStartQuiz: (QuizMode) -> Unit,
+    onStartWrongReview: (List<String>?) -> Unit = {},
+    onSpeakPinyinById: (String) -> Unit = {},
+    onOpenPinyinDetail: (String) -> Unit = {},
+    onMarkWrongMastered: (String) -> Unit = {},
+    onClearAllWrong: () -> Unit = {},
     onReplayAudio: () -> Unit,
     onSubmitAnswer: (Int) -> Unit,
     onNextQuestion: () -> Unit,
@@ -126,18 +137,23 @@ fun QuizGameScreen(
 ) {
     var showCatAlbum by remember { mutableStateOf(false) }
     var showAchievementWall by remember { mutableStateOf(false) }
+    var showWrongNotebook by remember { mutableStateOf(false) }
 
     when (quizState) {
         is QuizScreenState.ModeSelection -> {
             QuizModeSelectionView(
                 stats = stats,
+                wrongPinyinRecords = wrongPinyinRecords,
                 availableWidth = availableWidth,
                 onStartQuiz = onStartQuiz,
                 onOpenAchievements = { showAchievementWall = true },
+                onOpenWrongNotebook = { showWrongNotebook = true },
+                onStartWrongReview = { onStartWrongReview(null) },
                 modifier = modifier
             )
         }
         is QuizScreenState.Active -> {
+            BackHandler(onBack = onExitToModes)
             ActiveQuizView(
                 state = quizState,
                 availableWidth = availableWidth,
@@ -149,15 +165,31 @@ fun QuizGameScreen(
             )
         }
         is QuizScreenState.Completed -> {
+            BackHandler(onBack = onExitToModes)
             CompletedQuizView(
                 state = quizState,
                 completedQuizzes = stats.quizzesCompleted,
+                remainingWrongCount = wrongPinyinRecords.size,
                 rewardCards = rewardCards,
                 onPlayCelebration = onPlayCelebration,
                 onOpenCatAlbum = { showCatAlbum = true },
                 onOpenAchievements = { showAchievementWall = true },
+                onOpenWrongNotebook = { showWrongNotebook = true },
+                onSpeakPinyinById = onSpeakPinyinById,
+                onOpenPinyinDetail = onOpenPinyinDetail,
+                onReviewMistakes = { ids -> onStartWrongReview(ids) },
                 onSpeakBadgeCheer = onSpeakBadgeCheer,
-                onPlayAgain = { onStartQuiz(quizState.mode) },
+                onPlayAgain = {
+                    if (quizState.isWrongReview) {
+                        if (wrongPinyinRecords.isNotEmpty()) {
+                            onStartWrongReview(null)
+                        } else {
+                            onExitToModes()
+                        }
+                    } else {
+                        onStartQuiz(quizState.mode)
+                    }
+                },
                 onBackToModes = onExitToModes,
                 modifier = modifier
             )
@@ -180,6 +212,18 @@ fun QuizGameScreen(
             onDismiss = { showAchievementWall = false }
         )
     }
+
+    if (showWrongNotebook) {
+        WrongPinyinNotebookDialog(
+            wrongRecords = wrongPinyinRecords,
+            onSpeakPinyin = onSpeakPinyinById,
+            onOpenDetail = onOpenPinyinDetail,
+            onMarkMastered = onMarkWrongMastered,
+            onStartReview = onStartWrongReview,
+            onClearAll = onClearAllWrong,
+            onDismiss = { showWrongNotebook = false }
+        )
+    }
 }
 
 private data class QuizModeStyle(
@@ -192,9 +236,12 @@ private data class QuizModeStyle(
 @Composable
 private fun QuizModeSelectionView(
     stats: LearningStatsEntity,
+    wrongPinyinRecords: List<WrongPinyinEntity>,
     availableWidth: Dp,
     onStartQuiz: (QuizMode) -> Unit,
     onOpenAchievements: () -> Unit,
+    onOpenWrongNotebook: () -> Unit,
+    onStartWrongReview: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val modeCards = remember {
@@ -270,6 +317,14 @@ private fun QuizModeSelectionView(
             QuizAchievementBannerCard(
                 completedQuizzes = stats.quizzesCompleted,
                 onOpenAchievements = onOpenAchievements
+            )
+        }
+
+        item(key = "quiz_wrong_pinyin_banner", contentType = "wrong_pinyin_banner") {
+            WrongPinyinBannerCard(
+                wrongRecords = wrongPinyinRecords,
+                onOpenNotebook = onOpenWrongNotebook,
+                onStartReview = onStartWrongReview
             )
         }
 
@@ -488,6 +543,21 @@ private fun ActiveQuizView(
                 }
             }
 
+            if (state.isWrongReview) {
+                Surface(
+                    shape = CircleShape,
+                    color = adaptiveCardTint(ErrorRoseContainer, ErrorRose, 0.22f),
+                    border = BorderStroke(1.dp, ErrorRose.copy(alpha = 0.42f))
+                ) {
+                    Text(
+                        text = "📒 错题复习闯关 · 答对即可消灭错题！",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ErrorRose,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
             if (isWideTablet) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -506,6 +576,8 @@ private fun ActiveQuizView(
                         selectedOptionIndex = state.selectedOptionIndex,
                         answered = answered,
                         isCorrect = isCorrect,
+                        isWrongReview = state.isWrongReview,
+                        hasTargetPinyin = question.targetPinyinId.isNotBlank(),
                         explanation = question.explanation,
                         isLastQuestion = state.currentIndex == state.questions.lastIndex,
                         onSubmitAnswer = onSubmitAnswer,
@@ -526,6 +598,8 @@ private fun ActiveQuizView(
                     selectedOptionIndex = state.selectedOptionIndex,
                     answered = answered,
                     isCorrect = isCorrect,
+                    isWrongReview = state.isWrongReview,
+                    hasTargetPinyin = question.targetPinyinId.isNotBlank(),
                     explanation = question.explanation,
                     isLastQuestion = state.currentIndex == state.questions.lastIndex,
                     onSubmitAnswer = onSubmitAnswer,
@@ -579,6 +653,8 @@ private fun QuizOptionsAndFeedback(
     selectedOptionIndex: Int?,
     answered: Boolean,
     isCorrect: Boolean,
+    isWrongReview: Boolean,
+    hasTargetPinyin: Boolean,
     explanation: String,
     isLastQuestion: Boolean,
     onSubmitAnswer: (Int) -> Unit,
@@ -680,7 +756,11 @@ private fun QuizOptionsAndFeedback(
                             tint = if (isCorrect) SuccessGreen else HoneyGold
                         )
                         AutoFitSingleLineText(
-                            text = if (isCorrect) "答对啦！真棒！" else "差一点点，记住小口诀：",
+                            text = when {
+                                isCorrect && isWrongReview && hasTargetPinyin -> "答对啦！已从错题本消灭！"
+                                isCorrect -> "答对啦！真棒！"
+                                else -> "差一点点，记住小口诀："
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             color = if (isCorrect) SuccessGreen else if (dark) HoneyGold else Color(0xFF78350F),
                             modifier = Modifier.weight(1f)
@@ -691,6 +771,13 @@ private fun QuizOptionsAndFeedback(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    if (!isCorrect && hasTargetPinyin) {
+                        Text(
+                            text = "📒 已自动记入错题小本本，稍后可以和小雪一起复习哦！",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ErrorRose
+                        )
+                    }
                     Button(
                         onClick = onNextQuestion,
                         modifier = Modifier
@@ -715,10 +802,15 @@ private fun QuizOptionsAndFeedback(
 private fun CompletedQuizView(
     state: QuizScreenState.Completed,
     completedQuizzes: Int,
+    remainingWrongCount: Int,
     rewardCards: List<CatRewardCard>,
     onPlayCelebration: () -> Unit,
     onOpenCatAlbum: () -> Unit,
     onOpenAchievements: () -> Unit,
+    onOpenWrongNotebook: () -> Unit,
+    onSpeakPinyinById: (String) -> Unit,
+    onOpenPinyinDetail: (String) -> Unit,
+    onReviewMistakes: (List<String>) -> Unit,
     onSpeakBadgeCheer: (String) -> Unit,
     onPlayAgain: () -> Unit,
     onBackToModes: () -> Unit,
@@ -798,8 +890,12 @@ private fun CompletedQuizView(
             Spacer(Modifier.height(14.dp))
             AutoFitSingleLineText(
                 text = when {
-                    state.score >= 9 -> "🐱 喵呜！嘉阳太厉害啦！"
-                    state.score >= 6 -> "🐱 很棒哦，小雪为你鼓掌！"
+                    state.isWrongReview && state.clearedMistakesCount == state.totalQuestions ->
+                        "🎉 错题全消灭！嘉阳太棒啦！"
+                    state.isWrongReview ->
+                        "📒 复习完成！消灭 ${state.clearedMistakesCount} 个错题！"
+                    state.score >= (state.totalQuestions * 0.9f).toInt() -> "🐱 喵呜！嘉阳太厉害啦！"
+                    state.score >= (state.totalQuestions * 0.6f).toInt() -> "🐱 很棒哦，小雪为你鼓掌！"
                     else -> "🐱 喵~ 勇敢完成挑战，继续加油！"
                 },
                 style = MaterialTheme.typography.headlineLarge,
@@ -969,6 +1065,19 @@ private fun CompletedQuizView(
                 }
             }
 
+            if (state.sessionMistakes.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                SessionMistakesSummaryCard(
+                    mistakes = state.sessionMistakes,
+                    onSpeakPinyin = onSpeakPinyinById,
+                    onOpenDetail = onOpenPinyinDetail,
+                    onReviewTheseMistakes = {
+                        onReviewMistakes(state.sessionMistakes.map { it.pinyinId })
+                    },
+                    onOpenNotebook = onOpenWrongNotebook
+                )
+            }
+
             Spacer(Modifier.height(22.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -996,7 +1105,13 @@ private fun CompletedQuizView(
                 ) {
                     Icon(Icons.Rounded.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    AutoFitSingleLineText("再玩一次")
+                    AutoFitSingleLineText(
+                        when {
+                            state.isWrongReview && remainingWrongCount > 0 -> "继续复习"
+                            state.isWrongReview -> "回闯关大厅"
+                            else -> "再玩一次"
+                        }
+                    )
                 }
             }
         }

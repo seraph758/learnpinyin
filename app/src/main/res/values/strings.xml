@@ -17,4 +17,14 @@
     <string name="mark_mastered_label">标记为已掌握</string>
     <string name="clear_canvas_label">清除重写</string>
     <string name="complete_tracing_label">完成描红 +1★</string>
+    <string name="wrong_notebook_title">错题小本本</string>
+    <string name="wrong_notebook_subtitle">记录闯关答错的拼音，反复复习更牢固</string>
+    <string name="wrong_notebook_empty_title">错题全都消灭光啦！</string>
+    <string name="wrong_notebook_empty_desc">小雪夸夸嘉阳，继续闯关挑战吧！</string>
+    <string name="wrong_notebook_start_review">开始错题复习</string>
+    <string name="wrong_notebook_open">查看回顾</string>
+    <string name="wrong_notebook_clear_all">清空全部</string>
+    <string name="wrong_notebook_mark_done">学会了</string>
+    <string name="wrong_notebook_learn_card">去学习</string>
+    <string name="wrong_notebook_listen">听发音</string>
 </resources>

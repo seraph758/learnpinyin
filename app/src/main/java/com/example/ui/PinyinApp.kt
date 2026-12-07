@@ -368,7 +368,15 @@ fun PinyinApp(
                                 availableWidth = contentMaxWidth,
                                 rewardCards = uiState.allRewardCards,
                                 rewardProgressMap = uiState.rewardProgressMap,
+                                wrongPinyinRecords = uiState.wrongPinyinRecords,
                                 onStartQuiz = viewModel::startQuiz,
+                                onStartWrongReview = viewModel::startWrongPinyinReview,
+                                onSpeakPinyinById = viewModel::speakPinyinById,
+                                onOpenPinyinDetail = { pinyinId ->
+                                    navController.navigate("detail/$pinyinId")
+                                },
+                                onMarkWrongMastered = viewModel::markWrongPinyinMastered,
+                                onClearAllWrong = viewModel::clearAllWrongPinyin,
                                 onReplayAudio = viewModel::replayQuizAudio,
                                 onSubmitAnswer = viewModel::submitQuizAnswer,
                                 onNextQuestion = viewModel::nextQuizQuestion,

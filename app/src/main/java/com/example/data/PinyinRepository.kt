@@ -6,6 +6,7 @@ import com.example.data.local.PinyinDao
 import com.example.data.local.PinyinProgressEntity
 import com.example.data.local.UserPreferences
 import com.example.data.local.UserPreferencesRepository
+import com.example.data.local.WrongPinyinEntity
 import com.example.model.CustomRewardMeta
 import com.example.model.PinyinItem
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,8 @@ class PinyinRepository(
         dao.observeStats().map { it ?: LearningStatsEntity() }
 
     val preferencesFlow: Flow<UserPreferences> = preferencesRepository.preferencesFlow
+
+    val wrongPinyinFlow: Flow<List<WrongPinyinEntity>> = dao.observeAllWrongPinyin()
 
     suspend fun toggleMastered(pinyinId: String) {
         val current = dao.getProgressById(pinyinId) ?: PinyinProgressEntity(pinyinId = pinyinId)
@@ -116,9 +119,44 @@ class PinyinRepository(
         return claimed
     }
 
+    suspend fun recordWrongPinyin(
+        pinyinId: String,
+        pinyinSymbol: String,
+        modeName: String,
+        prompt: String,
+        selectedOption: String,
+        correctOption: String,
+        explanation: String
+    ) {
+        if (pinyinId.isBlank()) return
+        val existing = dao.getWrongPinyinById(pinyinId)
+        val updated = WrongPinyinEntity(
+            pinyinId = pinyinId,
+            pinyinSymbol = pinyinSymbol.ifBlank { existing?.pinyinSymbol ?: pinyinId },
+            wrongCount = (existing?.wrongCount ?: 0) + 1,
+            lastModeName = modeName,
+            lastPrompt = prompt,
+            lastSelectedOption = selectedOption,
+            lastCorrectOption = correctOption,
+            lastExplanation = explanation,
+            lastWrongAt = System.currentTimeMillis()
+        )
+        dao.upsertWrongPinyin(updated)
+    }
+
+    suspend fun removeWrongPinyin(pinyinId: String) {
+        if (pinyinId.isBlank()) return
+        dao.deleteWrongPinyinById(pinyinId)
+    }
+
+    suspend fun clearAllWrongPinyin() {
+        dao.clearAllWrongPinyin()
+    }
+
     suspend fun resetAllProgress() {
         dao.clearAllProgress()
         dao.clearStats()
+        dao.clearAllWrongPinyin()
         preferencesRepository.resetCatRewards()
     }
 }

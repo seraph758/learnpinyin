@@ -31,4 +31,19 @@ interface PinyinDao {
 
     @Query("DELETE FROM learning_stats")
     suspend fun clearStats()
+
+    @Query("SELECT * FROM wrong_pinyin_records ORDER BY wrongCount DESC, lastWrongAt DESC")
+    fun observeAllWrongPinyin(): Flow<List<WrongPinyinEntity>>
+
+    @Query("SELECT * FROM wrong_pinyin_records WHERE pinyinId = :pinyinId LIMIT 1")
+    suspend fun getWrongPinyinById(pinyinId: String): WrongPinyinEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertWrongPinyin(entity: WrongPinyinEntity)
+
+    @Query("DELETE FROM wrong_pinyin_records WHERE pinyinId = :pinyinId")
+    suspend fun deleteWrongPinyinById(pinyinId: String)
+
+    @Query("DELETE FROM wrong_pinyin_records")
+    suspend fun clearAllWrongPinyin()
 }

@@ -18,6 +18,7 @@ import com.example.data.local.CustomRewardStorage
 import com.example.data.local.LearningStatsEntity
 import com.example.data.local.PinyinProgressEntity
 import com.example.data.local.UserPreferences
+import com.example.data.local.WrongPinyinEntity
 import com.example.model.BlendResult
 import com.example.model.CatRewardCard
 import com.example.model.CatRewardsCatalog
@@ -33,6 +34,7 @@ import com.example.model.PinyinItem
 import com.example.model.PinyinTone
 import com.example.model.QuizMode
 import com.example.model.QuizQuestion
+import com.example.model.SessionMistake
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,7 +65,10 @@ sealed interface QuizScreenState {
         val selectedOptionIndex: Int?,
         val score: Int,
         val streak: Int,
-        val maxStreak: Int
+        val maxStreak: Int,
+        val isWrongReview: Boolean = false,
+        val sessionMistakes: List<SessionMistake> = emptyList(),
+        val clearedMistakesCount: Int = 0
     ) : QuizScreenState
     @Immutable
     data class Completed(
@@ -76,7 +81,10 @@ sealed interface QuizScreenState {
         val newlyUnlockedPieces: Int = 0,
         val unlockedInCard: Int = 0,
         val cardTotalPieces: Int = CatRewardsCatalog.PIECES_PER_CARD,
-        val newlyUnlockedBadgeIds: List<String> = emptyList()
+        val newlyUnlockedBadgeIds: List<String> = emptyList(),
+        val isWrongReview: Boolean = false,
+        val sessionMistakes: List<SessionMistake> = emptyList(),
+        val clearedMistakesCount: Int = 0
     ) : QuizScreenState
 }
 
@@ -108,7 +116,8 @@ data class PinyinUiState(
     val masteredByCategory: Map<PinyinCategory, Int> = emptyMap(),
     val filteredItems: List<PinyinItem> = PinyinCurriculum.allItems,
     val dailyTaskStatus: DailyTaskStatus = DailyTaskStatus(),
-    val dailyTaskSession: DailyTaskSessionState = DailyTaskSessionState.Idle
+    val dailyTaskSession: DailyTaskSessionState = DailyTaskSessionState.Idle,
+    val wrongPinyinRecords: List<WrongPinyinEntity> = emptyList()
 ) {
     fun masteredCountFor(category: PinyinCategory): Int =
         masteredByCategory[category] ?: 0
@@ -151,13 +160,28 @@ class PinyinViewModel(
         base.copy(dailySession = session)
     }
 
-    val uiState: StateFlow<PinyinUiState> = combine(
+    private data class RepoSnapshot(
+        val progressMap: Map<String, PinyinProgressEntity>,
+        val stats: LearningStatsEntity,
+        val wrongRecords: List<WrongPinyinEntity>
+    )
+
+    private val repoSnapshotFlow = combine(
         repository.progressMapFlow,
         repository.statsFlow,
+        repository.wrongPinyinFlow
+    ) { progressMap, stats, wrongRecords ->
+        RepoSnapshot(progressMap, stats, wrongRecords)
+    }
+
+    val uiState: StateFlow<PinyinUiState> = combine(
+        repoSnapshotFlow,
         repository.preferencesFlow,
         interactionFlow,
         audioEngine.ttsState
-    ) { progressMap, stats, prefs, interaction, ttsState ->
+    ) { repoSnap, prefs, interaction, ttsState ->
+        val progressMap = repoSnap.progressMap
+        val stats = repoSnap.stats
         val items = repository.allItems
         val mergedCards = if (prefs.customRewards.isEmpty()) {
             CatRewardsCatalog.builtInCards
@@ -220,7 +244,8 @@ class PinyinViewModel(
             ),
             filteredItems = filtered,
             dailyTaskStatus = dailyTaskStatus,
-            dailyTaskSession = interaction.dailySession
+            dailyTaskSession = interaction.dailySession,
+            wrongPinyinRecords = repoSnap.wrongRecords
         )
     }.stateIn(
         scope = viewModelScope,
@@ -285,6 +310,11 @@ class PinyinViewModel(
         viewModelScope.launch {
             repository.recordPractice(item.id)
         }
+    }
+
+    fun speakPinyinById(pinyinId: String) {
+        val item = PinyinCurriculum.findById(pinyinId) ?: return
+        speakPinyinItem(item)
     }
 
     fun speakToneExample(item: PinyinItem, tone: PinyinTone) {
@@ -460,10 +490,67 @@ class PinyinViewModel(
             selectedOptionIndex = null,
             score = 0,
             streak = 0,
-            maxStreak = 0
+            maxStreak = 0,
+            isWrongReview = false,
+            sessionMistakes = emptyList(),
+            clearedMistakesCount = 0
         )
         questions.firstOrNull()?.let { q ->
             speakQuizPrompt(q)
+        }
+    }
+
+    fun startWrongPinyinReview(onlyPinyinIds: List<String>? = null) {
+        val allWrong = uiState.value.wrongPinyinRecords
+        val targetRecords = if (onlyPinyinIds.isNullOrEmpty()) {
+            allWrong
+        } else {
+            val idSet = onlyPinyinIds.toHashSet()
+            val matched = allWrong.filter { it.pinyinId in idSet }
+            matched.ifEmpty {
+                onlyPinyinIds.distinct().mapNotNull { id ->
+                    val item = PinyinCurriculum.findById(id) ?: return@mapNotNull null
+                    WrongPinyinEntity(
+                        pinyinId = item.id,
+                        pinyinSymbol = item.symbol,
+                        wrongCount = 1,
+                        lastWrongAt = System.currentTimeMillis()
+                    )
+                }
+            }
+        }
+        val questions = QuizQuestionFactory.generateWrongReviewQuestions(
+            allItems = repository.allItems,
+            wrongRecords = targetRecords,
+            maxCount = QUESTIONS_PER_ROUND
+        )
+        if (questions.isEmpty()) return
+
+        quizState.value = QuizScreenState.Active(
+            mode = questions.first().mode,
+            questions = questions,
+            currentIndex = 0,
+            selectedOptionIndex = null,
+            score = 0,
+            streak = 0,
+            maxStreak = 0,
+            isWrongReview = true,
+            sessionMistakes = emptyList(),
+            clearedMistakesCount = 0
+        )
+        speakQuizPrompt(questions.first())
+    }
+
+    fun markWrongPinyinMastered(pinyinId: String) {
+        audioEngine.playSuccessChime()
+        viewModelScope.launch {
+            repository.removeWrongPinyin(pinyinId)
+        }
+    }
+
+    fun clearAllWrongPinyin() {
+        viewModelScope.launch {
+            repository.clearAllWrongPinyin()
         }
     }
 
@@ -483,16 +570,60 @@ class PinyinViewModel(
         )
     }
 
+    private fun persistQuestionMistake(question: QuizQuestion, selectedOptionIndex: Int) {
+        if (question.targetPinyinId.isBlank()) return
+        val selectedText = question.options.getOrNull(selectedOptionIndex).orEmpty()
+        val correctText = question.options.getOrNull(question.correctIndex).orEmpty()
+        viewModelScope.launch {
+            repository.recordWrongPinyin(
+                pinyinId = question.targetPinyinId,
+                pinyinSymbol = question.targetPinyinSymbol,
+                modeName = question.mode.name,
+                prompt = question.promptText,
+                selectedOption = selectedText,
+                correctOption = correctText,
+                explanation = question.explanation
+            )
+        }
+    }
+
     fun submitQuizAnswer(optionIndex: Int) {
         val active = quizState.value as? QuizScreenState.Active ?: return
         if (active.selectedOptionIndex != null) return
 
         val question = active.questions[active.currentIndex]
         val isCorrect = optionIndex == question.correctIndex
+        val updatedMistakes: List<SessionMistake>
+        val updatedCleared: Int
+
         if (isCorrect) {
             audioEngine.playSuccessChime()
+            updatedMistakes = active.sessionMistakes
+            if (active.isWrongReview && question.targetPinyinId.isNotBlank()) {
+                updatedCleared = active.clearedMistakesCount + 1
+                viewModelScope.launch {
+                    repository.removeWrongPinyin(question.targetPinyinId)
+                }
+            } else {
+                updatedCleared = active.clearedMistakesCount
+            }
         } else {
             audioEngine.playGentleTryAgain()
+            persistQuestionMistake(question, optionIndex)
+            updatedCleared = active.clearedMistakesCount
+            updatedMistakes = if (question.targetPinyinId.isNotBlank()) {
+                val entry = SessionMistake(
+                    pinyinId = question.targetPinyinId,
+                    pinyinSymbol = question.targetPinyinSymbol.ifBlank { question.targetPinyinId },
+                    modeTitle = question.mode.title,
+                    selectedOption = question.options.getOrNull(optionIndex).orEmpty(),
+                    correctOption = question.options.getOrNull(question.correctIndex).orEmpty(),
+                    explanation = question.explanation
+                )
+                active.sessionMistakes.filterNot { it.pinyinId == entry.pinyinId } + entry
+            } else {
+                active.sessionMistakes
+            }
         }
 
         val newStreak = if (isCorrect) active.streak + 1 else 0
@@ -501,7 +632,9 @@ class PinyinViewModel(
             selectedOptionIndex = optionIndex,
             score = newScore,
             streak = newStreak,
-            maxStreak = maxOf(active.maxStreak, newStreak)
+            maxStreak = maxOf(active.maxStreak, newStreak),
+            sessionMistakes = updatedMistakes,
+            clearedMistakesCount = updatedCleared
         )
     }
 
@@ -533,7 +666,10 @@ class PinyinViewModel(
                 newlyUnlockedPieces = outcome.actualAddedPieces,
                 unlockedInCard = unlockedInTarget,
                 cardTotalPieces = targetCard.pieceCount,
-                newlyUnlockedBadgeIds = newlyUnlockedBadgeIds
+                newlyUnlockedBadgeIds = newlyUnlockedBadgeIds,
+                isWrongReview = active.isWrongReview,
+                sessionMistakes = active.sessionMistakes,
+                clearedMistakesCount = active.clearedMistakesCount
             )
             audioEngine.playHappyCatCelebration(playVoice = true)
             viewModelScope.launch {
@@ -672,6 +808,7 @@ class PinyinViewModel(
             audioEngine.playSuccessChime()
         } else {
             audioEngine.playGentleTryAgain()
+            persistQuestionMistake(question, optionIndex)
         }
         val newCorrect = if (isCorrect) active.correctCount + 1 else active.correctCount
         dailyTaskSession.value = active.copy(

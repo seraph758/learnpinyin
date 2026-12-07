@@ -3,6 +3,7 @@ package com.example
 import com.example.data.PinyinBlender
 import com.example.data.PinyinCurriculum
 import com.example.data.QuizQuestionFactory
+import com.example.data.local.WrongPinyinEntity
 import com.example.model.CatRewardsCatalog
 import com.example.model.CustomRewardMeta
 import com.example.model.DailyTaskCatalog
@@ -10,6 +11,7 @@ import com.example.model.EncouragementCatalog
 import com.example.model.PinyinAchievementsCatalog
 import com.example.model.PinyinCategory
 import com.example.model.PinyinTone
+import com.example.model.QuizMode
 import com.example.ui.components.AppBitmapCache
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -170,6 +172,62 @@ class ExampleUnitTest {
             assertEquals(4, q.options.size)
             assertTrue(q.correctIndex in 0 until 4)
             assertTrue(q.promptText.isNotBlank())
+            assertTrue(q.targetPinyinId.isNotBlank())
         }
+    }
+
+    @Test
+    fun allQuizModesTagValidTargetPinyinIds() {
+        val allItems = PinyinCurriculum.allItems
+        val validIds = allItems.mapTo(hashSetOf()) { it.id }
+        QuizMode.entries.forEach { mode ->
+            val questions = QuizQuestionFactory.generateQuestions(allItems, mode, count = 10)
+            assertEquals(10, questions.size)
+            questions.forEach { q ->
+                assertTrue("Mode $mode missing valid targetPinyinId: ${q.targetPinyinId}", q.targetPinyinId in validIds)
+                assertTrue("Mode $mode missing targetPinyinSymbol", q.targetPinyinSymbol.isNotBlank())
+                assertEquals(4, q.options.size)
+                assertTrue(q.correctIndex in 0 until 4)
+            }
+        }
+    }
+
+    @Test
+    fun wrongReviewQuestionsTargetRecordedMistakesInPriorityOrder() {
+        val allItems = PinyinCurriculum.allItems
+        val first = allItems[0]
+        val second = allItems[5]
+        val third = allItems[25]
+        val records = listOf(
+            WrongPinyinEntity(
+                pinyinId = first.id,
+                pinyinSymbol = first.symbol,
+                wrongCount = 1,
+                lastModeName = QuizMode.LISTEN_PICK.name,
+                lastWrongAt = 100L
+            ),
+            WrongPinyinEntity(
+                pinyinId = second.id,
+                pinyinSymbol = second.symbol,
+                wrongCount = 4,
+                lastModeName = QuizMode.MNEMONIC_GUESS.name,
+                lastWrongAt = 50L
+            ),
+            WrongPinyinEntity(
+                pinyinId = third.id,
+                pinyinSymbol = third.symbol,
+                wrongCount = 1,
+                lastModeName = QuizMode.WORD_MATCH.name,
+                lastWrongAt = 300L
+            )
+        )
+
+        val reviewQuestions = QuizQuestionFactory.generateWrongReviewQuestions(allItems, records, maxCount = 10)
+        assertEquals(listOf(second.id, third.id, first.id), reviewQuestions.map { it.targetPinyinId })
+        reviewQuestions.forEach { q ->
+            assertEquals(4, q.options.size)
+            assertTrue(q.correctIndex in 0 until 4)
+        }
+        assertEquals(emptyList<String>(), QuizQuestionFactory.generateWrongReviewQuestions(allItems, emptyList()).map { it.targetPinyinId })
     }
 }

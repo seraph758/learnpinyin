@@ -124,5 +124,17 @@ data class QuizQuestion(
     val emojiHint: String,
     val options: List<String>,
     val correctIndex: Int,
+    val explanation: String,
+    val targetPinyinId: String = "",
+    val targetPinyinSymbol: String = ""
+)
+
+@Immutable
+data class SessionMistake(
+    val pinyinId: String,
+    val pinyinSymbol: String,
+    val modeTitle: String,
+    val selectedOption: String,
+    val correctOption: String,
     val explanation: String
 )

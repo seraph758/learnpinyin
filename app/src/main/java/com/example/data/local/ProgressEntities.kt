@@ -22,3 +22,18 @@ data class LearningStatsEntity(
     val quizzesCompleted: Int = 0,
     val bestStreak: Int = 0
 )
+
+@Immutable
+@Entity(tableName = "wrong_pinyin_records")
+data class WrongPinyinEntity(
+    @PrimaryKey val pinyinId: String,
+    val pinyinSymbol: String,
+    val wrongCount: Int = 1,
+    val lastModeName: String = "",
+    val lastPrompt: String = "",
+    val lastSelectedOption: String = "",
+    val lastCorrectOption: String = "",
+    val lastExplanation: String = "",
+    val lastWrongAt: Long = 0L
+)
+
