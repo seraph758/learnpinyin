@@ -20,10 +20,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -74,6 +76,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import com.example.R
 import com.example.audio.TtsEngineState
+import com.example.data.HanziCurriculumData
 import com.example.data.PinyinCurriculum
 import com.example.model.DailyTaskSessionState
 import com.example.ui.components.AppBitmapCache
@@ -84,6 +87,8 @@ import com.example.ui.components.ParentMathGateDialog
 import com.example.ui.components.StarBadgePill
 import com.example.ui.screens.BlendingLabScreen
 import com.example.ui.screens.ExploreCardsScreen
+import com.example.ui.screens.HanziDetailScreen
+import com.example.ui.screens.HanziGardenScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.ParentGuideSheet
 import com.example.ui.screens.PinyinDetailScreen
@@ -94,8 +99,10 @@ import kotlinx.coroutines.withContext
 const val ROUTE_HOME = "home"
 const val ROUTE_CARDS = "cards"
 const val ROUTE_BLEND = "blend"
+const val ROUTE_HANZI = "hanzi"
 const val ROUTE_QUIZ = "quiz"
 const val ROUTE_DETAIL = "detail/{pinyinId}"
+const val ROUTE_HANZI_DETAIL = "hanzi_detail/{hanziId}"
 
 private data class NavDestinationItem(
     val route: String,
@@ -109,6 +116,7 @@ private val topLevelDestinations = listOf(
     NavDestinationItem(ROUTE_HOME, "乐园", Icons.Rounded.Home, Icons.Outlined.Home, "nav_home"),
     NavDestinationItem(ROUTE_CARDS, "字母卡", Icons.Rounded.AutoStories, Icons.Outlined.AutoStories, "nav_cards"),
     NavDestinationItem(ROUTE_BLEND, "拼读", Icons.Rounded.Extension, Icons.Outlined.Extension, "nav_blend"),
+    NavDestinationItem(ROUTE_HANZI, "识字", Icons.Rounded.Brush, Icons.Outlined.Brush, "nav_hanzi"),
     NavDestinationItem(ROUTE_QUIZ, "闯关", Icons.Rounded.SportsEsports, Icons.Outlined.SportsEsports, "nav_quiz")
 )
 
@@ -291,6 +299,7 @@ fun PinyinApp(
                                 onStartDailyTask = viewModel::startDailyTask,
                                 onNavigateToBlend = { navigateTopLevel(ROUTE_BLEND) },
                                 onNavigateToQuiz = { navigateTopLevel(ROUTE_QUIZ) },
+                                onNavigateToHanzi = { navigateTopLevel(ROUTE_HANZI) },
                                 onOpenParentGuide = { showParentGuide = true },
                                 onPlayCatMeow = { phrase -> viewModel.playCatMeow(phrase) },
                                 onNextEncouragement = { viewModel.nextEncouragement(speakAloud = false) },
@@ -339,6 +348,52 @@ fun PinyinApp(
                                 onNavigateItem = { target ->
                                     navController.navigate("detail/${target.id}") {
                                         popUpTo(ROUTE_DETAIL) { inclusive = true }
+                                    }
+                                },
+                                onStartVoiceCoach = { mode -> viewModel.startPinyinVoiceCoach(item, mode) },
+                                onStopVoiceCoach = viewModel::stopVoiceCoach,
+                                onTracingRejected = viewModel::playTracingRetrySound
+                            )
+                        }
+
+                        composable(ROUTE_HANZI) {
+                            HanziGardenScreen(
+                                uiState = uiState,
+                                availableWidth = contentMaxWidth,
+                                onSelectUnit = viewModel::setSelectedHanziUnit,
+                                onOpenHanziDetail = { item ->
+                                    navController.navigate("hanzi_detail/${item.id}")
+                                },
+                                onSpeakHanzi = viewModel::speakHanziItem,
+                                onSpeakBasicStroke = viewModel::speakBasicStroke,
+                                onSpeakRadical = viewModel::speakRadical,
+                                onSpeakCoachPhrase = viewModel::speakCoachPhrase,
+                                onCompleteBasicStrokeTracing = viewModel::completeBasicStrokeTracing,
+                                onTracingRejected = viewModel::playTracingRetrySound,
+                                onRewardGameStars = viewModel::rewardHanziGameStars
+                            )
+                        }
+
+                        composable(
+                            route = ROUTE_HANZI_DETAIL,
+                            arguments = listOf(navArgument("hanziId") { type = NavType.StringType })
+                        ) { entry ->
+                            val hanziId = entry.arguments?.getString("hanziId").orEmpty()
+                            val hanzi = HanziCurriculumData.findById(hanziId) ?: HanziCurriculumData.allItems.first()
+                            HanziDetailScreen(
+                                item = hanzi,
+                                uiState = uiState,
+                                onBack = { navController.popBackStack() },
+                                onSpeakItem = { viewModel.speakHanziItem(hanzi) },
+                                onSpeakPhrase = viewModel::speakCoachPhrase,
+                                onSpeakStrokeStep = viewModel::speakStrokeStepCue,
+                                onToggleMastered = { viewModel.toggleHanziMastered(hanzi.id) },
+                                onCompleteTracing = { viewModel.completeHanziTracing(hanzi) },
+                                onStartVoiceCoach = { mode -> viewModel.startHanziVoiceCoach(hanzi, mode) },
+                                onStopVoiceCoach = viewModel::stopVoiceCoach,
+                                onNavigateItem = { target ->
+                                    navController.navigate("hanzi_detail/${target.id}") {
+                                        popUpTo(ROUTE_HANZI_DETAIL) { inclusive = true }
                                     }
                                 },
                                 onTracingRejected = viewModel::playTracingRetrySound

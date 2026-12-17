@@ -3,6 +3,7 @@
     <string name="nav_home">乐园</string>
     <string name="nav_cards">字母卡</string>
     <string name="nav_blend">拼读</string>
+    <string name="nav_hanzi">识字</string>
     <string name="nav_quiz">闯关</string>
     <string name="hero_subtitle">和小伙伴一起听声读调，快乐学拼音</string>
     <string name="parent_guide_title">伴学设置与小贴士</string>
@@ -27,4 +28,6 @@
     <string name="wrong_notebook_mark_done">学会了</string>
     <string name="wrong_notebook_learn_card">去学习</string>
     <string name="wrong_notebook_listen">听发音</string>
+    <string name="hanzi_garden_title">汉字笔画部首课堂</string>
+    <string name="voice_coach_title">小雪语音教练</string>
 </resources>

@@ -46,4 +46,16 @@ interface PinyinDao {
 
     @Query("DELETE FROM wrong_pinyin_records")
     suspend fun clearAllWrongPinyin()
+
+    @Query("SELECT * FROM hanzi_progress")
+    fun observeAllHanziProgress(): Flow<List<HanziProgressEntity>>
+
+    @Query("SELECT * FROM hanzi_progress WHERE hanziId = :hanziId LIMIT 1")
+    suspend fun getHanziProgressById(hanziId: String): HanziProgressEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertHanziProgress(entity: HanziProgressEntity)
+
+    @Query("DELETE FROM hanzi_progress")
+    suspend fun clearAllHanziProgress()
 }

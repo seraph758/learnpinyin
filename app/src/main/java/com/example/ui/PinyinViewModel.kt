@@ -8,17 +8,21 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.audio.PinyinAudioEngine
 import com.example.audio.TtsEngineState
+import com.example.data.BasicStrokesAndRadicalsData
 import com.example.data.FinalsAndWholeData
+import com.example.data.HanziCurriculumData
 import com.example.data.InitialsData
 import com.example.data.PinyinBlender
 import com.example.data.PinyinCurriculum
 import com.example.data.PinyinRepository
 import com.example.data.QuizQuestionFactory
 import com.example.data.local.CustomRewardStorage
+import com.example.data.local.HanziProgressEntity
 import com.example.data.local.LearningStatsEntity
 import com.example.data.local.PinyinProgressEntity
 import com.example.data.local.UserPreferences
 import com.example.data.local.WrongPinyinEntity
+import com.example.model.BasicStrokeItem
 import com.example.model.BlendResult
 import com.example.model.CatRewardCard
 import com.example.model.CatRewardsCatalog
@@ -28,13 +32,17 @@ import com.example.model.DailyTaskSessionState
 import com.example.model.DailyTaskStatus
 import com.example.model.EncouragementCatalog
 import com.example.model.EncouragementNote
+import com.example.model.HanziItem
+import com.example.model.HanziUnit
 import com.example.model.PinyinAchievementsCatalog
 import com.example.model.PinyinCategory
 import com.example.model.PinyinItem
 import com.example.model.PinyinTone
 import com.example.model.QuizMode
 import com.example.model.QuizQuestion
+import com.example.model.RadicalItem
 import com.example.model.SessionMistake
+import com.example.model.VoiceCoachMode
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -98,12 +106,25 @@ data class BlendingState(
 )
 
 @Immutable
+data class VoiceCoachUiState(
+    val isPlaying: Boolean = false,
+    val targetKey: String = "",
+    val mode: VoiceCoachMode = VoiceCoachMode.SLOW_DEMO,
+    val currentStepIndex: Int = 0,
+    val totalSteps: Int = 0,
+    val currentPrompt: String = ""
+)
+
+@Immutable
 data class PinyinUiState(
     val allItems: List<PinyinItem> = PinyinCurriculum.allItems,
+    val allHanziItems: List<HanziItem> = HanziCurriculumData.allItems,
     val progressMap: Map<String, PinyinProgressEntity> = emptyMap(),
+    val hanziProgressMap: Map<String, HanziProgressEntity> = emptyMap(),
     val stats: LearningStatsEntity = LearningStatsEntity(),
     val preferences: UserPreferences = UserPreferences(),
     val exploreFilter: ExploreFilter = ExploreFilter.ALL,
+    val selectedHanziUnit: HanziUnit? = null,
     val quickListenMode: Boolean = false,
     val blendingState: BlendingState = BlendingState(),
     val quizState: QuizScreenState = QuizScreenState.ModeSelection,
@@ -113,11 +134,13 @@ data class PinyinUiState(
     val allRewardCards: List<CatRewardCard> = CatRewardsCatalog.builtInCards,
     val rewardProgressMap: Map<String, Int> = emptyMap(),
     val masteredCount: Int = 0,
+    val hanziMasteredCount: Int = 0,
     val masteredByCategory: Map<PinyinCategory, Int> = emptyMap(),
     val filteredItems: List<PinyinItem> = PinyinCurriculum.allItems,
     val dailyTaskStatus: DailyTaskStatus = DailyTaskStatus(),
     val dailyTaskSession: DailyTaskSessionState = DailyTaskSessionState.Idle,
-    val wrongPinyinRecords: List<WrongPinyinEntity> = emptyList()
+    val wrongPinyinRecords: List<WrongPinyinEntity> = emptyList(),
+    val voiceCoachState: VoiceCoachUiState = VoiceCoachUiState()
 ) {
     fun masteredCountFor(category: PinyinCategory): Int =
         masteredByCategory[category] ?: 0
@@ -135,6 +158,8 @@ class PinyinViewModel(
     private val quizState = MutableStateFlow<QuizScreenState>(QuizScreenState.ModeSelection)
     private val encouragementIndex = MutableStateFlow(dayOfYear % EncouragementCatalog.notes.size)
     private val dailyTaskSession = MutableStateFlow<DailyTaskSessionState>(DailyTaskSessionState.Idle)
+    private val selectedHanziUnit = MutableStateFlow<HanziUnit?>(null)
+    private val voiceCoachState = MutableStateFlow(VoiceCoachUiState())
 
     private val dailyFeaturedItem: PinyinItem =
         PinyinCurriculum.allItems[dayOfYear % PinyinCurriculum.allItems.size]
@@ -145,7 +170,9 @@ class PinyinViewModel(
         val blend: BlendingState,
         val quiz: QuizScreenState,
         val encIndex: Int,
-        val dailySession: DailyTaskSessionState
+        val dailySession: DailyTaskSessionState,
+        val hanziUnit: HanziUnit?,
+        val coach: VoiceCoachUiState
     )
 
     private val interactionFlow = combine(
@@ -155,23 +182,38 @@ class PinyinViewModel(
         quizState,
         encouragementIndex
     ) { filter, quickListen, blend, quiz, encIdx ->
-        InteractionState(filter, quickListen, blend, quiz, encIdx, DailyTaskSessionState.Idle)
+        InteractionState(
+            filter = filter,
+            quickListen = quickListen,
+            blend = blend,
+            quiz = quiz,
+            encIndex = encIdx,
+            dailySession = DailyTaskSessionState.Idle,
+            hanziUnit = null,
+            coach = VoiceCoachUiState()
+        )
     }.combine(dailyTaskSession) { base, session ->
         base.copy(dailySession = session)
+    }.combine(selectedHanziUnit) { base, unit ->
+        base.copy(hanziUnit = unit)
+    }.combine(voiceCoachState) { base, coach ->
+        base.copy(coach = coach)
     }
 
     private data class RepoSnapshot(
         val progressMap: Map<String, PinyinProgressEntity>,
+        val hanziProgressMap: Map<String, HanziProgressEntity>,
         val stats: LearningStatsEntity,
         val wrongRecords: List<WrongPinyinEntity>
     )
 
     private val repoSnapshotFlow = combine(
         repository.progressMapFlow,
+        repository.hanziProgressMapFlow,
         repository.statsFlow,
         repository.wrongPinyinFlow
-    ) { progressMap, stats, wrongRecords ->
-        RepoSnapshot(progressMap, stats, wrongRecords)
+    ) { progressMap, hanziProgressMap, stats, wrongRecords ->
+        RepoSnapshot(progressMap, hanziProgressMap, stats, wrongRecords)
     }
 
     val uiState: StateFlow<PinyinUiState> = combine(
@@ -181,8 +223,10 @@ class PinyinViewModel(
         audioEngine.ttsState
     ) { repoSnap, prefs, interaction, ttsState ->
         val progressMap = repoSnap.progressMap
+        val hanziProgressMap = repoSnap.hanziProgressMap
         val stats = repoSnap.stats
         val items = repository.allItems
+        val hanziItems = repository.allHanziItems
         val mergedCards = if (prefs.customRewards.isEmpty()) {
             CatRewardsCatalog.builtInCards
         } else {
@@ -207,6 +251,7 @@ class PinyinViewModel(
                 }
             }
         }
+        val hanziMasteredTotal = hanziItems.count { hanziProgressMap[it.id]?.isMastered == true }
         val filtered = when (interaction.filter) {
             ExploreFilter.ALL -> items
             ExploreFilter.INITIALS -> InitialsData.all
@@ -224,10 +269,13 @@ class PinyinViewModel(
         )
         PinyinUiState(
             allItems = items,
+            allHanziItems = hanziItems,
             progressMap = progressMap,
+            hanziProgressMap = hanziProgressMap,
             stats = stats,
             preferences = prefs,
             exploreFilter = interaction.filter,
+            selectedHanziUnit = interaction.hanziUnit,
             quickListenMode = interaction.quickListen,
             blendingState = interaction.blend,
             quizState = interaction.quiz,
@@ -237,6 +285,7 @@ class PinyinViewModel(
             allRewardCards = mergedCards,
             rewardProgressMap = normalizedRewards,
             masteredCount = masteredTotal,
+            hanziMasteredCount = hanziMasteredTotal,
             masteredByCategory = mapOf(
                 PinyinCategory.INITIALS to masteredInit,
                 PinyinCategory.FINALS to masteredFin,
@@ -245,7 +294,8 @@ class PinyinViewModel(
             filteredItems = filtered,
             dailyTaskStatus = dailyTaskStatus,
             dailyTaskSession = interaction.dailySession,
-            wrongPinyinRecords = repoSnap.wrongRecords
+            wrongPinyinRecords = repoSnap.wrongRecords,
+            voiceCoachState = interaction.coach
         )
     }.stateIn(
         scope = viewModelScope,
@@ -883,6 +933,211 @@ class PinyinViewModel(
             allItems = repository.allItems,
             mode = mode,
             count = count
+        )
+    }
+
+    // ================= 汉字、偏旁部首、笔画与语音教练 =================
+
+    fun setSelectedHanziUnit(unit: HanziUnit?) {
+        selectedHanziUnit.value = unit
+    }
+
+    fun speakHanziItem(item: HanziItem) {
+        val prefs = uiState.value.preferences
+        val firstWord = item.words.firstOrNull().orEmpty()
+        audioEngine.speakMandarin(
+            text = "${item.character}，${firstWord}",
+            slowSpeech = prefs.slowSpeech,
+            toneChime = item.tone,
+            playChime = prefs.toneChimeEnabled
+        )
+    }
+
+    fun speakBasicStroke(stroke: BasicStrokeItem) {
+        val prefs = uiState.value.preferences
+        audioEngine.speakMandarin(
+            text = "${stroke.guide.name}。${stroke.directionTip}",
+            slowSpeech = prefs.slowSpeech,
+            playChime = false
+        )
+    }
+
+    fun speakRadical(radical: RadicalItem) {
+        val prefs = uiState.value.preferences
+        val examples = radical.sampleWords.take(2).joinToString("、")
+        audioEngine.speakMandarin(
+            text = "${radical.name}，${radical.meaning}。比如：$examples",
+            slowSpeech = prefs.slowSpeech,
+            playChime = false
+        )
+    }
+
+    fun speakCoachPhrase(phrase: String, tone: PinyinTone? = null) {
+        val prefs = uiState.value.preferences
+        audioEngine.speakMandarin(
+            text = phrase,
+            slowSpeech = prefs.slowSpeech,
+            toneChime = tone,
+            playChime = prefs.toneChimeEnabled && tone != null
+        )
+    }
+
+    fun speakStrokeStepCue(strokeIndex: Int, totalStrokes: Int, strokeName: String, strokeTip: String) {
+        val isSlow = uiState.value.preferences.slowSpeech
+        val nextPrompt = if (strokeIndex + 1 >= totalStrokes) {
+            "最后一笔，写$strokeName！$strokeTip"
+        } else {
+            "第${strokeIndex + 1}笔，写$strokeName。$strokeTip"
+        }
+        audioEngine.speakMandarin(
+            text = nextPrompt,
+            slowSpeech = isSlow,
+            playChime = false
+        )
+    }
+
+    fun toggleHanziMastered(hanziId: String) {
+        viewModelScope.launch {
+            repository.toggleHanziMastered(hanziId)
+        }
+    }
+
+    fun completeBasicStrokeTracing(strokeId: String) {
+        audioEngine.playSuccessChime()
+        viewModelScope.launch {
+            repository.recordHanziTracingCompleted(strokeId, earnedStars = 1)
+        }
+    }
+
+    fun completeHanziTracing(hanzi: HanziItem) {
+        audioEngine.playSuccessChime()
+        viewModelScope.launch {
+            repository.recordHanziTracingCompleted(hanzi.id, earnedStars = 1)
+        }
+    }
+
+    fun rewardHanziGameStars(stars: Int = 1) {
+        audioEngine.playSuccessChime()
+        viewModelScope.launch {
+            repository.addStars(stars)
+        }
+    }
+
+    fun startPinyinVoiceCoach(item: PinyinItem, mode: VoiceCoachMode) {
+        val segments: List<Pair<String, Long>> = when (mode) {
+            VoiceCoachMode.SLOW_DEMO -> listOf(
+                "小雪慢速示范：看口型，${item.pronunciationTip}" to 2800L,
+                "跟小雪读一遍：${item.spokenSyllable}" to 2200L,
+                "再读词语记住它：${item.sampleWord}" to 2400L
+            )
+            VoiceCoachMode.RHYTHM_FOLLOW -> listOf(
+                "三步跟读准备！第一遍听小雪读：${item.spokenSyllable}" to 2200L,
+                "第二遍，嘉阳跟着大声读：${item.spokenSyllable}！" to 2400L,
+                "第三遍，连读词语：${item.spokenSyllable}，${item.sampleWord}！" to 2500L
+            )
+            VoiceCoachMode.DICTATION_QUIZ -> listOf(
+                "听写小考官提问：口诀“${item.mnemonic}”" to 2800L,
+                "词语线索是：${item.sampleWord}，快用手指在下面描一描吧！" to 3000L,
+                "答案揭晓：它就是 ${item.spokenSyllable}，${item.sampleWord}！" to 2400L
+            )
+        }
+        val labels = segments.map { it.first }
+        runVoiceCoachSequence(
+            targetKey = "pinyin_${item.id}",
+            mode = mode,
+            segments = segments,
+            displayLabels = labels,
+            forceSlow = mode == VoiceCoachMode.SLOW_DEMO,
+            playBeat = mode == VoiceCoachMode.RHYTHM_FOLLOW,
+            rewardHanziId = null
+        )
+    }
+
+    fun startHanziVoiceCoach(item: HanziItem, mode: VoiceCoachMode) {
+        val wordText = item.words.take(2).joinToString("、")
+        val strokeNames = item.strokes.joinToString("、") { it.name }
+        val segments: List<Pair<String, Long>> = when (mode) {
+            VoiceCoachMode.SLOW_DEMO -> listOf(
+                "小雪语音教练讲解“${item.character}”：${item.voiceCoachScript}" to 3100L,
+                "记住字形故事：${item.meaningTip}" to 3000L,
+                "大声读词语：$wordText" to 2500L
+            )
+            VoiceCoachMode.RHYTHM_FOLLOW -> listOf(
+                "三步开口读！第一声听小雪：${item.character}" to 2100L,
+                "第二声嘉阳大声读：${item.character}，${item.words.firstOrNull().orEmpty()}！" to 2500L,
+                "第三步读整句话：${item.sampleSentence}" to 3000L
+            )
+            VoiceCoachMode.DICTATION_QUIZ -> listOf(
+                "小小听写员出题啦！请听清楚：${item.words.firstOrNull().orEmpty()}的${item.character}！" to 2800L,
+                "提示：一共有${item.strokeCount}画，笔顺是：$strokeNames" to 3200L,
+                "试着在米字格里写出来吧，写完可以点揭晓对照哦！" to 2600L
+            )
+        }
+        val labels = segments.map { it.first }
+        runVoiceCoachSequence(
+            targetKey = "hanzi_${item.id}",
+            mode = mode,
+            segments = segments,
+            displayLabels = labels,
+            forceSlow = mode == VoiceCoachMode.SLOW_DEMO,
+            playBeat = mode == VoiceCoachMode.RHYTHM_FOLLOW,
+            rewardHanziId = item.id
+        )
+    }
+
+    fun stopVoiceCoach() {
+        audioEngine.stopCoachAudio()
+        voiceCoachState.value = VoiceCoachUiState()
+    }
+
+    private fun runVoiceCoachSequence(
+        targetKey: String,
+        mode: VoiceCoachMode,
+        segments: List<Pair<String, Long>>,
+        displayLabels: List<String>,
+        forceSlow: Boolean,
+        playBeat: Boolean,
+        rewardHanziId: String?
+    ) {
+        val useSlow = forceSlow || uiState.value.preferences.slowSpeech
+        voiceCoachState.value = VoiceCoachUiState(
+            isPlaying = true,
+            targetKey = targetKey,
+            mode = mode,
+            currentStepIndex = 0,
+            totalSteps = segments.size,
+            currentPrompt = displayLabels.firstOrNull().orEmpty()
+        )
+        audioEngine.speakCoachSequence(
+            segments = segments,
+            slowSpeech = useSlow,
+            playBeatBetween = playBeat,
+            onStepChanged = { idx ->
+                voiceCoachState.update { current ->
+                    current.copy(
+                        isPlaying = true,
+                        targetKey = targetKey,
+                        mode = mode,
+                        currentStepIndex = idx,
+                        totalSteps = segments.size,
+                        currentPrompt = displayLabels.getOrElse(idx) { current.currentPrompt }
+                    )
+                }
+            },
+            onFinished = {
+                voiceCoachState.update { current ->
+                    if (current.targetKey == targetKey) {
+                        current.copy(isPlaying = false)
+                    } else {
+                        current
+                    }
+                }
+                if (rewardHanziId != null) {
+                    viewModelScope.launch {
+                        repository.recordHanziCoachCompleted(rewardHanziId, earnedStars = 1)
+                    }
+                }
+            }
         )
     }
 

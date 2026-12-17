@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.data.local.CustomRewardStorage
+import com.example.data.local.HanziProgressEntity
 import com.example.data.local.LearningStatsEntity
 import com.example.data.local.PinyinDao
 import com.example.data.local.PinyinProgressEntity
@@ -8,6 +9,7 @@ import com.example.data.local.UserPreferences
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.local.WrongPinyinEntity
 import com.example.model.CustomRewardMeta
+import com.example.model.HanziItem
 import com.example.model.PinyinItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -17,9 +19,13 @@ class PinyinRepository(
     private val preferencesRepository: UserPreferencesRepository
 ) {
     val allItems: List<PinyinItem> = PinyinCurriculum.allItems
+    val allHanziItems: List<HanziItem> = HanziCurriculumData.allItems
 
     val progressMapFlow: Flow<Map<String, PinyinProgressEntity>> =
         dao.observeAllProgress().map { list -> list.associateBy { it.pinyinId } }
+
+    val hanziProgressMapFlow: Flow<Map<String, HanziProgressEntity>> =
+        dao.observeAllHanziProgress().map { list -> list.associateBy { it.hanziId } }
 
     val statsFlow: Flow<LearningStatsEntity> =
         dao.observeStats().map { it ?: LearningStatsEntity() }
@@ -153,8 +159,49 @@ class PinyinRepository(
         dao.clearAllWrongPinyin()
     }
 
+    suspend fun toggleHanziMastered(hanziId: String) {
+        val current = dao.getHanziProgressById(hanziId) ?: HanziProgressEntity(hanziId = hanziId)
+        val newMastered = !current.isMastered
+        dao.upsertHanziProgress(
+            current.copy(
+                isMastered = newMastered,
+                lastPracticedAt = System.currentTimeMillis()
+            )
+        )
+        if (newMastered && !current.isMastered) {
+            addStars(2)
+        }
+    }
+
+    suspend fun recordHanziTracingCompleted(hanziId: String, earnedStars: Int = 1) {
+        val current = dao.getHanziProgressById(hanziId) ?: HanziProgressEntity(hanziId = hanziId)
+        dao.upsertHanziProgress(
+            current.copy(
+                tracingCount = current.tracingCount + 1,
+                lastPracticedAt = System.currentTimeMillis()
+            )
+        )
+        if (earnedStars > 0) {
+            addStars(earnedStars)
+        }
+    }
+
+    suspend fun recordHanziCoachCompleted(hanziId: String, earnedStars: Int = 1) {
+        val current = dao.getHanziProgressById(hanziId) ?: HanziProgressEntity(hanziId = hanziId)
+        dao.upsertHanziProgress(
+            current.copy(
+                coachCount = current.coachCount + 1,
+                lastPracticedAt = System.currentTimeMillis()
+            )
+        )
+        if (earnedStars > 0) {
+            addStars(earnedStars)
+        }
+    }
+
     suspend fun resetAllProgress() {
         dao.clearAllProgress()
+        dao.clearAllHanziProgress()
         dao.clearStats()
         dao.clearAllWrongPinyin()
         preferencesRepository.resetCatRewards()

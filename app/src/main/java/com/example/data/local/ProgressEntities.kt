@@ -37,3 +37,13 @@ data class WrongPinyinEntity(
     val lastWrongAt: Long = 0L
 )
 
+@Immutable
+@Entity(tableName = "hanzi_progress")
+data class HanziProgressEntity(
+    @PrimaryKey val hanziId: String,
+    val isMastered: Boolean = false,
+    val tracingCount: Int = 0,
+    val coachCount: Int = 0,
+    val lastPracticedAt: Long = 0L
+)
+

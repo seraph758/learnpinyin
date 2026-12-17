@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Extension
@@ -88,6 +89,8 @@ import com.example.ui.theme.PrimaryCoral
 import com.example.ui.theme.PrimaryPeachContainer
 import com.example.ui.theme.SecondaryMint
 import com.example.ui.theme.SecondaryMintContainer
+import com.example.ui.theme.TertiarySky
+import com.example.ui.theme.TertiarySkyContainer
 
 private val HomeCardShape30 = RoundedCornerShape(30.dp)
 private val HomeCardShape28 = RoundedCornerShape(28.dp)
@@ -113,6 +116,7 @@ fun HomeScreen(
     onStartDailyTask: () -> Unit,
     onNavigateToBlend: () -> Unit,
     onNavigateToQuiz: () -> Unit,
+    onNavigateToHanzi: () -> Unit = {},
     onOpenParentGuide: () -> Unit,
     onPlayCatMeow: (String) -> Unit,
     onNextEncouragement: () -> Unit,
@@ -358,6 +362,81 @@ fun HomeScreen(
                     tag = "home_quiz_card",
                     onClick = onNavigateToQuiz,
                     modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        item(key = "home_hanzi_entry", contentType = "hanzi_entry") {
+            val hanziMastered = uiState.hanziMasteredCount
+            val hanziTotal = uiState.allHanziItems.size
+            val cardBg = adaptiveCardTint(TertiarySkyContainer.copy(alpha = 0.72f), TertiarySky, 0.18f)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(HomeCardShape26)
+                    .background(cardBg, HomeCardShape26)
+                    .border(1.8.dp, TertiarySky.copy(alpha = 0.45f), HomeCardShape26)
+                    .clickable(onClick = onNavigateToHanzi)
+                    .padding(16.dp)
+                    .testTag("home_hanzi_card"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(HomeIconShape16)
+                        .background(
+                            if (isDarkPalette()) MaterialTheme.colorScheme.surface else Color.White,
+                            HomeIconShape16
+                        )
+                        .border(1.5.dp, TertiarySky.copy(alpha = 0.45f), HomeIconShape16),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Brush,
+                        contentDescription = "小学识字与笔画部首课堂",
+                        tint = TertiarySky,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AutoFitSingleLineText(
+                            text = "✍️ 小学识字 · 笔画部首",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Box(
+                            modifier = Modifier.background(
+                                TertiarySky.copy(alpha = 0.15f),
+                                CircleShape
+                            )
+                        ) {
+                            Text(
+                                text = "已学会 $hanziMastered/$hanziTotal",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TertiarySky,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    AutoFitSingleLineText(
+                        text = "一年级笔画笔顺 · 偏旁合合乐 · 小雪语音教练",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = "进入小学识字课堂",
+                    tint = TertiarySky
                 )
             }
         }

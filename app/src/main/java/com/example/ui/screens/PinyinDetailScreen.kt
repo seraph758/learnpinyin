@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,12 +56,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import com.example.model.PinyinItem
 import com.example.model.PinyinTone
+import com.example.model.VoiceCoachMode
 import com.example.ui.PinyinUiState
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.FourLineGridPinyinDisplay
 import com.example.ui.components.SoundButton
 import com.example.ui.components.ToneContourCanvas
 import com.example.ui.components.TracingPadCanvas
+import com.example.ui.components.XiaoxueVoiceCoachCard
 import com.example.ui.components.adaptiveCardTint
 import com.example.ui.components.categoryAccentColor
 import com.example.ui.components.categoryContainerColor
@@ -79,6 +82,8 @@ fun PinyinDetailScreen(
     onCompleteTracing: () -> Unit,
     onNavigateItem: (PinyinItem) -> Unit,
     modifier: Modifier = Modifier,
+    onStartVoiceCoach: (VoiceCoachMode) -> Unit = {},
+    onStopVoiceCoach: () -> Unit = {},
     onTracingRejected: () -> Unit = {}
 ) {
     val currentIndex = uiState.allItems.indexOfFirst { it.id == item.id }
@@ -90,6 +95,10 @@ fun PinyinDetailScreen(
         if (uiState.preferences.autoPronounce) {
             onSpeakItem()
         }
+    }
+
+    DisposableEffect(item.id) {
+        onDispose { onStopVoiceCoach() }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -108,6 +117,8 @@ fun PinyinDetailScreen(
                 onSpeakItem = onSpeakItem,
                 onSpeakTone = onSpeakTone,
                 onCompleteTracing = onCompleteTracing,
+                onStartVoiceCoach = onStartVoiceCoach,
+                onStopVoiceCoach = onStopVoiceCoach,
                 onTracingRejected = onTracingRejected
             )
         }
@@ -272,6 +283,8 @@ fun PinyinDetailBody(
     onSpeakTone: (PinyinTone) -> Unit,
     onCompleteTracing: () -> Unit,
     modifier: Modifier = Modifier,
+    onStartVoiceCoach: (VoiceCoachMode) -> Unit = {},
+    onStopVoiceCoach: () -> Unit = {},
     onTracingRejected: () -> Unit = {}
 ) {
     val accent = categoryAccentColor(item.category)
@@ -301,6 +314,14 @@ fun PinyinDetailBody(
                 ) {
                     PinyinDisplayAndSoundSection(item, accent, onSpeakItem)
                     MnemonicGuideSection(item, accent, softBg)
+                    XiaoxueVoiceCoachCard(
+                        targetKey = "pinyin_${item.id}",
+                        coachState = uiState.voiceCoachState,
+                        accentColor = accent,
+                        subtitleTip = "口型示范 · 节拍三步跟读 · 听写挑战",
+                        onStartCoach = onStartVoiceCoach,
+                        onStopCoach = onStopVoiceCoach
+                    )
                     Spacer(Modifier.height(12.dp))
                 }
                 Column(
@@ -343,6 +364,16 @@ fun PinyinDetailBody(
                 }
                 item {
                     MnemonicGuideSection(item, accent, softBg)
+                }
+                item {
+                    XiaoxueVoiceCoachCard(
+                        targetKey = "pinyin_${item.id}",
+                        coachState = uiState.voiceCoachState,
+                        accentColor = accent,
+                        subtitleTip = "口型示范 · 节拍三步跟读 · 听写挑战",
+                        onStartCoach = onStartVoiceCoach,
+                        onStopCoach = onStopVoiceCoach
+                    )
                 }
                 item {
                     FourToneMagicCard(

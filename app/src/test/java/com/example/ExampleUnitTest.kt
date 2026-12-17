@@ -1,5 +1,9 @@
 package com.example
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntSize
+import com.example.data.BasicStrokesAndRadicalsData
+import com.example.data.HanziCurriculumData
 import com.example.data.PinyinBlender
 import com.example.data.PinyinCurriculum
 import com.example.data.QuizQuestionFactory
@@ -8,11 +12,14 @@ import com.example.model.CatRewardsCatalog
 import com.example.model.CustomRewardMeta
 import com.example.model.DailyTaskCatalog
 import com.example.model.EncouragementCatalog
+import com.example.model.HanziStrokeGuide
 import com.example.model.PinyinAchievementsCatalog
 import com.example.model.PinyinCategory
 import com.example.model.PinyinTone
 import com.example.model.QuizMode
+import com.example.model.StrokePoint
 import com.example.ui.components.AppBitmapCache
+import com.example.ui.components.checkUserStrokeMatchesGuide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -229,5 +236,64 @@ class ExampleUnitTest {
             assertTrue(q.correctIndex in 0 until 4)
         }
         assertEquals(emptyList<String>(), QuizQuestionFactory.generateWrongReviewQuestions(allItems, emptyList()).map { it.targetPinyinId })
+    }
+
+    @Test
+    fun hanziCurriculumAndBasicStrokesHaveValidStrokeGuides() {
+        assertEquals(12, BasicStrokesAndRadicalsData.basicStrokes.size)
+        assertEquals(12, BasicStrokesAndRadicalsData.radicals.size)
+        assertEquals(10, BasicStrokesAndRadicalsData.combineRecipes.size)
+
+        BasicStrokesAndRadicalsData.basicStrokes.forEach { stroke ->
+            assertTrue("${stroke.id} needs >=2 stroke points", stroke.guide.points.size >= 2)
+            stroke.guide.points.forEach { pt ->
+                assertTrue(pt.x in 0f..1f && pt.y in 0f..1f)
+            }
+        }
+
+        val items = HanziCurriculumData.allItems
+        assertTrue("Expected at least 30 Grade-1 Hanzi items", items.size >= 30)
+        items.forEach { item ->
+            assertEquals("${item.character} stroke count mismatch", item.strokeCount, item.strokes.size)
+            assertTrue(item.pinyin.isNotBlank())
+            assertTrue(item.words.isNotEmpty())
+            assertTrue(item.voiceCoachScript.isNotBlank())
+            item.strokes.forEach { guide ->
+                assertTrue("${item.character} stroke ${guide.name} needs >=2 points", guide.points.size >= 2)
+                guide.points.forEach { pt ->
+                    assertTrue(pt.x in 0f..1f && pt.y in 0f..1f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun strokeMatcherValidatesDirectionAndPosition() {
+        val horizontalGuide = HanziStrokeGuide(
+            name = "横",
+            points = listOf(StrokePoint(0.15f, 0.50f), StrokePoint(0.85f, 0.50f)),
+            tip = "从左到右写横"
+        )
+        val size = IntSize(300, 300)
+
+        val validLeftToRight = listOf(
+            Offset(48f, 150f),
+            Offset(120f, 152f),
+            Offset(200f, 148f),
+            Offset(252f, 150f)
+        )
+        assertTrue(checkUserStrokeMatchesGuide(validLeftToRight, horizontalGuide, size))
+
+        // Reverse direction (right-to-left) should be rejected
+        val reversedRightToLeft = validLeftToRight.reversed()
+        assertFalse(checkUserStrokeMatchesGuide(reversedRightToLeft, horizontalGuide, size))
+
+        // Off-track stroke far away should be rejected
+        val offTrack = listOf(
+            Offset(45f, 40f),
+            Offset(150f, 40f),
+            Offset(255f, 40f)
+        )
+        assertFalse(checkUserStrokeMatchesGuide(offTrack, horizontalGuide, size))
     }
 }

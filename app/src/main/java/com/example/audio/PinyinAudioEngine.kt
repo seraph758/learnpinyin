@@ -399,6 +399,53 @@ class PinyinAudioEngine(context: Context) {
         }
     }
 
+    /**
+     * Multi-step Voice Coach playback: speaks ordered instructional segments with pauses
+     * and optional gentle rhythmic cues, notifying the UI of the current step index.
+     */
+    fun speakCoachSequence(
+        segments: List<Pair<String, Long>>,
+        slowSpeech: Boolean,
+        playBeatBetween: Boolean = false,
+        onStepChanged: (Int) -> Unit = {},
+        onFinished: () -> Unit = {}
+    ) {
+        if (segments.isEmpty()) {
+            onFinished()
+            return
+        }
+        audioJob?.cancel()
+        audioJob = scope.launch {
+            for ((index, pair) in segments.withIndex()) {
+                if (!isActive) return@launch
+                onStepChanged(index)
+                val (text, waitMs) = pair
+                if (playBeatBetween && index > 0) {
+                    playNotes(listOf(659.25 to 0.08, 783.99 to 0.10))
+                }
+                if (isTtsReady && isChineseVoiceAvailable) {
+                    speakTtsInternal(
+                        text = text,
+                        slowSpeech = slowSpeech,
+                        queueMode = TextToSpeech.QUEUE_FLUSH
+                    )
+                } else {
+                    playNotes(listOf((523.25 + index * 55.0) to 0.14))
+                }
+                val adjustedWait = if (slowSpeech) (waitMs * 1.25f).toLong() else waitMs
+                delay(adjustedWait)
+            }
+            if (isActive) {
+                onFinished()
+            }
+        }
+    }
+
+    fun stopCoachAudio() {
+        audioJob?.cancel()
+        runCatching { tts?.stop() }
+    }
+
     private fun speakTtsInternal(text: String, slowSpeech: Boolean, queueMode: Int) {
         if (isTtsReady && isChineseVoiceAvailable) {
             try {
